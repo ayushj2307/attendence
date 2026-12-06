@@ -231,6 +231,10 @@
     .task-row{display:flex;align-items:center;justify-content:space-between;gap:0.6rem;padding:3px 0;font-size:0.8rem;}
   label.task-row{justify-content:flex-start;cursor:pointer;}
   .task-row input{width:18px;height:18px;accent-color:var(--sage);}
+    .ec-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0.6rem;align-items:end;margin-bottom:1rem;}
+  .ec-form label{display:flex;flex-direction:column;gap:3px;font-family:'IBM Plex Mono',monospace;font-size:0.65rem;text-transform:uppercase;letter-spacing:0.04em;color:var(--ink-faint);}
+  .ec-form input{font-family:'Inter',sans-serif;font-size:0.85rem;padding:0.4rem 0.5rem;border:1px solid var(--rule);border-radius:4px;background:#fff;width:100%;text-transform:none;color:var(--ink);}
+  .add-btn{font-family:'IBM Plex Mono',monospace;font-size:0.75rem;background:var(--navy);color:#fff;border:1px solid var(--navy-deep);border-radius:4px;padding:0.5rem 1rem;cursor:pointer;height:34px;}
   button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--navy);outline-offset:2px;}
 </style>
 </head>
@@ -308,6 +312,8 @@ const COURSE_KIND = {
 };
 const EC_TARGET_HOURS = 60;   // extracurricular volunteering hours
 const EC_CREDITS = 2;         // credits those hours are worth
+  const TIME_RE = /^\d{2}:\d{2}$/;
+function minutesOf(t){ const p = t.split(':'); return Number(p[0]) * 60 + Number(p[1]); }
 function kindOf(code){ return COURSE_KIND[code] || null; }
 function totalMarks(kind){ return ASSESSMENT[kind].parts.reduce((n,p)=>n+p[2],0); }
 // The 5 attendance marks scale with attendance %. Swap in your college's slab if it differs.
@@ -316,7 +322,7 @@ function attendanceMarks(pct, max){ return pct===null ? null : Math.round(max * 
 const CODE_RE = /^[A-Za-z0-9_]{1,12}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-let state = { subjects:{...DEFAULT_SUBJECTS}, semesters:JSON.parse(JSON.stringify(DEFAULT_SEMS)), records:{}, holidays:[], tasks:{} };
+let state = { subjects:{...DEFAULT_SUBJECTS}, semesters:JSON.parse(JSON.stringify(DEFAULT_SEMS)), records:{}, holidays:[], tasks:{}, ec:{}  };
 let activeTab = 'today';
 let semView = 'auto';
 let historyLimit = 60;
@@ -351,7 +357,7 @@ function clone(o){ return JSON.parse(JSON.stringify(o)); }
 
 /* ---------- validation: anything loaded from storage, a backup file or the cloud passes through here ---------- */
 function sanitizeState(raw){
-  const out = { subjects:{...DEFAULT_SUBJECTS}, semesters:clone(DEFAULT_SEMS), records:{}, holidays:[], tasks:{} };
+  const out = { subjects:{...DEFAULT_SUBJECTS}, semesters:clone(DEFAULT_SEMS), records:{}, holidays:[], tasks:{} , ec:{} };
   if(!raw || typeof raw !== 'object') return out;
   if(raw.subjects && typeof raw.subjects === 'object'){
     for(const c in raw.subjects){
@@ -384,6 +390,24 @@ function sanitizeState(raw){
     if(raw.tasks && typeof raw.tasks === 'object'){
     for(const k in raw.tasks) if(/^[A-Za-z0-9_]{1,40}$/.test(k) && raw.tasks[k] === true) out.tasks[k] = true;
   }
+
+    if(raw.ec && typeof raw.ec === 'object'){
+    for(const k in raw.ec){
+      const e = raw.ec[k];
+      if(!/^[A-Za-z0-9_]{1,40}$/.test(k) || !e || typeof e !== 'object') continue;
+      const hours = Number(e.hours);
+      if(!DATE_RE.test(e.date) || !isFinite(hours) || hours <= 0 || hours > 24) continue;
+      out.ec[k] = {
+        date: e.date,
+        club: String(e.club || '').slice(0,60),
+        event: String(e.event || '').slice(0,100),
+        from: TIME_RE.test(e.from) ? e.from : '',
+        to: TIME_RE.test(e.to) ? e.to : '',
+        hours: Math.round(hours * 100) / 100
+      };
+    }
+  }
+  
   return out;
 }
 
@@ -522,6 +546,9 @@ function applyRemoteState(data, isFirst){
     }
     const partial = {};
     if(Object.keys(up).length) partial.records = up;
+        const upEc = {};
+    for(const id in state.ec) if(!remote.ec[id]){ upEc[id] = state.ec[id]; remote.ec[id] = state.ec[id]; }
+    if(Object.keys(upEc).length) partial.ec = upEc;
         const upTasks = {};
     for(const k in state.tasks) if(!remote.tasks[k]){ upTasks[k] = true; remote.tasks[k] = true; }
     if(Object.keys(upTasks).length) partial.tasks = upTasks;
@@ -887,6 +914,83 @@ function renderCredits(){
     <p class="fine">Tick each task as you complete it. Attendance marks are not ticked: they are worked out from your attendance percentage on the Subjects tab.</p>
   </div>`;
 }
+
+  function addEcEntry(){
+  const v = id => document.getElementById(id).value.trim();
+  const date = v('ecDate'), club = v('ecClub'), event = v('ecEvent'), from = v('ecFrom'), to = v('ecTo');
+  if(!DATE_RE.test(date) || !club || !event || !TIME_RE.test(from) || !TIME_RE.test(to)){
+    alert('Fill in the date, club, event and both times.');
+    return;
+  }
+  const hours = Math.round((minutesOf(to) - minutesOf(from)) / 60 * 100) / 100;
+  if(hours <= 0 || hours > 24){
+    alert('The end time must be after the start time, on the same day.');
+    return;
+  }
+  const id = 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const entry = { date, club: club.slice(0,60), event: event.slice(0,100), from, to, hours };
+  state.ec[id] = entry;
+  persistLocal();
+  remoteMerge({ ec: { [id]: entry } });
+  render();
+}
+
+function deleteEcEntry(id){
+  if(!state.ec[id]) return;
+  if(!confirm('Delete this log entry?')) return;
+  delete state.ec[id];
+  persistLocal();
+  if(db && syncConfig) remoteMerge({ ec: { [id]: fieldDelete() } });
+  render();
+}
+
+function renderEcLog(semKey){
+  const ids = Object.keys(state.ec)
+    .filter(id => semKeyForDate(state.ec[id].date) === semKey)
+    .sort((a, b) => state.ec[b].date.localeCompare(state.ec[a].date));
+  let total = 0;
+  for(const id of ids) total += state.ec[id].hours;
+  total = Math.round(total * 100) / 100;
+  const left = Math.max(0, Math.round((EC_TARGET_HOURS - total) * 100) / 100);
+  const pct = Math.min(100, Math.round(total / EC_TARGET_HOURS * 100));
+  const earned = total >= EC_TARGET_HOURS ? EC_CREDITS : 0;
+  const rows = ids.map(id => {
+    const e = state.ec[id];
+    return `<tr>
+      <td>${esc(e.date)}</td>
+      <td>${esc(e.club)}</td>
+      <td>${esc(e.event)}</td>
+      <td>${e.hours}</td>
+      <td>${esc(e.from)}</td>
+      <td>${esc(e.to)}</td>
+      <td><button class="danger-btn" style="margin:0;padding:0.2rem 0.55rem;" aria-label="Delete entry" onclick="deleteEcEntry('${id}')">&times;</button></td>
+    </tr>`;
+  }).join('');
+  return `
+  <div class="panel">
+    <h2><span>Extracurricular logbook &middot; ${esc(state.semesters[semKey].label)}</span></h2>
+    <div class="overall-grid">
+      <div class="metric"><div class="n">${total}</div><div class="l">Hours logged</div></div>
+      <div class="metric"><div class="n">${left}</div><div class="l">Hours to go</div></div>
+      <div class="metric"><div class="n">${earned} / ${EC_CREDITS}</div><div class="l">Credits earned</div></div>
+    </div>
+    <div class="bar-wrap" style="display:block;width:100%;height:9px;margin:0 0 4px 0;"><div class="bar-fill" style="width:${pct}%;background:var(--sage);"></div></div>
+    <p class="fine" style="margin:0 0 1.2rem 0;">${pct}% of ${EC_TARGET_HOURS} hours</p>
+    <div class="ec-form">
+      <label>Date<input type="date" id="ecDate" value="${fmt(new Date())}"></label>
+      <label>Club<input type="text" id="ecClub" maxlength="60"></label>
+      <label>Event<input type="text" id="ecEvent" maxlength="100"></label>
+      <label>From<input type="time" id="ecFrom"></label>
+      <label>To<input type="time" id="ecTo"></label>
+      <button class="add-btn" onclick="addEcEntry()">Add entry</button>
+    </div>
+    <div class="table-scroll"><table class="ledger">
+      <thead><tr><th>Date</th><th>Club</th><th>Event</th><th>Hours</th><th>From</th><th>To</th><th></th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="7" class="empty-note">No entries yet for this semester.</td></tr>'}</tbody>
+    </table></div>
+    <p class="fine">Hours are worked out from the From and To times. ${EC_TARGET_HOURS} hours in a semester earns ${EC_CREDITS} credits.</p>
+  </div>`;
+}
   
 function renderHistory(){
   const dates = Object.keys(state.records).sort().reverse();
@@ -1043,8 +1147,9 @@ function importData(file){
     for(const k in incoming.semesters) state.semesters[k] = incoming.semesters[k];
     state.holidays = [...new Set([...state.holidays, ...incoming.holidays])].sort();
         Object.assign(state.tasks, incoming.tasks);
+        Object.assign(state.ec, incoming.ec);
     persistLocal();
-    remoteMerge({ records: incoming.records, subjects: incoming.subjects, semesters: incoming.semesters, holidays: state.holidays, tasks: incoming.tasks });
+    remoteMerge({ records: incoming.records, subjects: incoming.subjects, semesters: incoming.semesters, holidays: state.holidays, tasks: incoming.tasks, ec: incoming.ec });
     migrateRecords();
     render();
   };
@@ -1061,7 +1166,7 @@ function render(){
   if(activeTab==='today') c.innerHTML = renderToday();
   else if(activeTab==='subjects') c.innerHTML = renderSubjects();
   else if(activeTab==='overall') c.innerHTML = renderOverall();
-    else if(activeTab==='credits') c.innerHTML = renderCredits();
+    else if(activeTab==='credits') c.innerHTML = renderCredits()+ renderEcLog(activeSemKey());
   else if(activeTab==='history') c.innerHTML = renderHistory();
   else if(activeTab==='settings') c.innerHTML = renderSettings();
 
