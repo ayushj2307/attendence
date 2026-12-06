@@ -228,6 +228,9 @@
   .file-btn{display:inline-block;}
   .file-btn input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;}
   .file-btn:focus-within{outline:2px solid var(--navy);outline-offset:2px;}
+    .task-row{display:flex;align-items:center;justify-content:space-between;gap:0.6rem;padding:3px 0;font-size:0.8rem;}
+  label.task-row{justify-content:flex-start;cursor:pointer;}
+  .task-row input{width:18px;height:18px;accent-color:var(--sage);}
   button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--navy);outline-offset:2px;}
 </style>
 </head>
@@ -250,6 +253,7 @@
     <button role="tab" aria-selected="false" data-tab="subjects">Subjects</button>
     <button role="tab" aria-selected="false" data-tab="history">History</button>
     <button role="tab" aria-selected="false" data-tab="overall">Overall</button>
+       <button role="tab" aria-selected="false" data-tab="credits">Credits</button>
     <button role="tab" aria-selected="false" data-tab="settings">Settings</button>
   </nav>
 
@@ -827,6 +831,63 @@ function renderRecoveryPanel(){
   </div>`;
 }
 
+  function taskKey(semKey, code, part){ return `${semKey}_${code}_${part}`; }
+
+function toggleTask(key){
+  if(state.tasks[key]) delete state.tasks[key]; else state.tasks[key] = true;
+  persistLocal();
+  if(db && syncConfig) remoteMerge({ tasks: { [key]: state.tasks[key] ? true : fieldDelete() } });
+  render();
+}
+
+function renderCredits(){
+  const semKey = activeSemKey();
+  const stats = computeStats(semFilter(semKey));
+  let creditTotal = 0, rows = '';
+  for(const code of codesForSem(semKey)){
+    const kind = kindOf(code);
+    if(!kind) continue;
+    const A = ASSESSMENT[kind];
+    creditTotal += A.credits;
+    const s = stats[code];
+    const held = s.present + s.absent;
+    const attPct = held === 0 ? null : Math.round(s.present / held * 100);
+    let done = 0, count = 0;
+    const boxes = A.parts.map(([part, label, max]) => {
+      if(part === 'att'){
+        const m = attendanceMarks(attPct, max);
+        const cls = attPct === null ? 'none' : (attPct >= 75 ? 'ok' : 'short');
+        return `<div class="task-row"><span>${label} (${max})</span><span class="mini-stamp ${cls}">${m === null ? 'no data' : m + ' / ' + max + ' \u00b7 ' + attPct + '%'}</span></div>`;
+      }
+      const key = taskKey(semKey, code, part);
+      const on = !!state.tasks[key];
+      count++; if(on) done++;
+      return `<label class="task-row"><input type="checkbox" ${on ? 'checked' : ''} onchange="toggleTask('${key}')"><span>${label} (${max})</span></label>`;
+    }).join('');
+    rows += `<tr>
+      <td>${esc(subjName(code))}<div style="font-family:'IBM Plex Mono',monospace;font-size:0.65rem;color:var(--ink-faint);">${esc(code)}</div></td>
+      <td>${A.credits}</td>
+      <td>${totalMarks(kind)}</td>
+      <td>${boxes}</td>
+      <td>${done} / ${count}</td>
+    </tr>`;
+  }
+  return `
+  <div class="panel">
+    <h2><span>Credits &amp; assessment &middot; ${esc(state.semesters[semKey].label)}</span>${semPicker()}</h2>
+    <div class="overall-grid">
+      <div class="metric"><div class="n">${creditTotal}</div><div class="l">Course credits</div></div>
+      <div class="metric"><div class="n">${EC_CREDITS}</div><div class="l">Extracurricular credits</div></div>
+      <div class="metric"><div class="n">${creditTotal + EC_CREDITS}</div><div class="l">Total credits</div></div>
+    </div>
+    <div class="table-scroll"><table class="ledger">
+      <thead><tr><th>Course</th><th>Credits</th><th>Marks</th><th>Tasks</th><th>Done</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+    <p class="fine">Tick each task as you complete it. Attendance marks are not ticked: they are worked out from your attendance percentage on the Subjects tab.</p>
+  </div>`;
+}
+  
 function renderHistory(){
   const dates = Object.keys(state.records).sort().reverse();
   if(dates.length===0){
@@ -1000,6 +1061,7 @@ function render(){
   if(activeTab==='today') c.innerHTML = renderToday();
   else if(activeTab==='subjects') c.innerHTML = renderSubjects();
   else if(activeTab==='overall') c.innerHTML = renderOverall();
+    else if(activeTab==='credits') c.innerHTML = renderCredits();
   else if(activeTab==='history') c.innerHTML = renderHistory();
   else if(activeTab==='settings') c.innerHTML = renderSettings();
 
