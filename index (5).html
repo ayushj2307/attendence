@@ -1,0 +1,1413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>F.Y.B.A. Attendance Register</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1F3A54">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#EFE8D8;
+    --paper-dark:#E4DAC2;
+    --card:#F8F4E9;
+    --ink:#241F1A;
+    --ink-soft:#5B5347;
+    --ink-faint:#8B8272;
+    --navy:#1F3A54;
+    --navy-deep:#16283C;
+    --maroon:#8C2F26;
+    --sage:#3F6B45;
+    --sage-bg:#E3ECDF;
+    --red:#A33A2E;
+    --red-bg:#F3E1DD;
+    --amber:#9C6B1F;
+    --amber-bg:#F0E4CC;
+    --rule:#CBBFA0;
+    --rule-soft:#DCD2B8;
+    --radius:6px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    background-image:
+      repeating-linear-gradient(transparent, transparent 27px, var(--rule-soft) 27px, var(--rule-soft) 28px);
+    font-family:'Inter',system-ui,sans-serif;
+    color:var(--ink);
+    padding:0 0 4rem 0;
+  }
+  .wrap{max-width:900px;margin:0 auto;padding:2rem 2rem 0 3.2rem;position:relative;}
+  .punch-col{
+    position:absolute; left:0; top:0; bottom:0; width:2.2rem;
+    display:flex; flex-direction:column; align-items:center; gap:2.4rem; padding-top:3rem;
+  }
+  .punch-col span{
+    width:14px;height:14px;border-radius:50%;
+    background:var(--paper);
+    box-shadow: inset 0 0 0 1px var(--rule), 0 1px 2px rgba(0,0,0,0.15);
+  }
+  header{
+    border-bottom:3px double var(--navy);
+    padding-bottom:1rem;
+    margin-bottom:1.2rem;
+  }
+  .crest-row{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;}
+  h1{
+    font-family:'Source Serif 4',serif;
+    font-weight:700;
+    font-size:1.7rem;
+    margin:0 0 0.15rem 0;
+    color:var(--navy-deep);
+    letter-spacing:0.01em;
+  }
+  .subtitle{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.78rem;
+    color:var(--ink-soft);
+    letter-spacing:0.04em;
+    text-transform:uppercase;
+  }
+  .stamp{
+    font-family:'IBM Plex Mono',monospace;
+    border:2px solid var(--navy);
+    color:var(--navy);
+    border-radius:50%;
+    width:76px;height:76px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    transform:rotate(-6deg);
+    flex-shrink:0;
+    background:rgba(31,58,84,0.03);
+  }
+  .stamp.short{border-color:var(--maroon);color:var(--maroon);background:rgba(140,47,38,0.03);}
+  .stamp .pct{font-size:1.15rem;font-weight:600;line-height:1;}
+  .stamp .lbl{font-size:0.5rem;letter-spacing:0.06em;margin-top:2px;}
+
+  nav.tabs{display:flex;gap:2px;margin-bottom:1.4rem;}
+  nav.tabs button{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.75rem;
+    letter-spacing:0.05em;
+    text-transform:uppercase;
+    padding:0.55rem 1rem;
+    background:var(--paper-dark);
+    border:1px solid var(--rule);
+    border-bottom:none;
+    border-radius:5px 5px 0 0;
+    color:var(--ink-soft);
+    cursor:pointer;
+    position:relative;
+    top:1px;
+  }
+  nav.tabs button.active{
+    background:var(--card);
+    color:var(--navy-deep);
+    font-weight:600;
+    border-bottom:1px solid var(--card);
+  }
+  .panel{
+    background:var(--card);
+    border:1px solid var(--rule);
+    border-radius:0 var(--radius) var(--radius) var(--radius);
+    padding:1.4rem 1.6rem;
+    margin-bottom:2rem;
+  }
+  .panel h2{
+    font-family:'Source Serif 4',serif;
+    font-size:1.05rem;
+    margin:0 0 1rem 0;
+    color:var(--navy-deep);
+    display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;
+  }
+  .date-nav{display:flex;align-items:center;gap:0.6rem;font-family:'IBM Plex Mono',monospace;font-size:0.85rem;}
+  .date-nav button{
+    background:none;border:1px solid var(--rule);border-radius:4px;
+    width:28px;height:28px;cursor:pointer;color:var(--navy);font-size:0.9rem;
+  }
+  .date-nav input[type=date]{
+    font-family:'IBM Plex Mono',monospace;
+    border:1px solid var(--rule);border-radius:4px;padding:0.3rem 0.5rem;background:#fff;
+  }
+  .period-row{
+    display:grid;
+    grid-template-columns:90px 1fr auto;
+    align-items:center;
+    gap:1rem;
+    padding:0.65rem 0;
+    border-bottom:1px solid var(--rule-soft);
+  }
+  .period-row:last-child{border-bottom:none;}
+  .p-time{font-family:'IBM Plex Mono',monospace;font-size:0.72rem;color:var(--ink-faint);}
+  .p-subj{font-size:0.92rem;}
+  .p-subj .code{font-family:'IBM Plex Mono',monospace;font-size:0.68rem;color:var(--ink-faint);margin-left:6px;}
+  .status-btns{display:flex;gap:6px;}
+  .status-btns button{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.68rem;letter-spacing:0.03em;
+    padding:0.35rem 0.6rem;
+    border-radius:4px;
+    border:1px solid var(--rule);
+    background:#fff;
+    color:var(--ink-soft);
+    cursor:pointer;
+  }
+  .status-btns button.p.on{background:var(--sage-bg);border-color:var(--sage);color:var(--sage);font-weight:600;}
+  .status-btns button.a.on{background:var(--red-bg);border-color:var(--red);color:var(--red);font-weight:600;}
+  .status-btns button.c.on{background:var(--amber-bg);border-color:var(--amber);color:var(--amber);font-weight:600;}
+  .empty-note{font-size:0.85rem;color:var(--ink-faint);font-style:italic;padding:0.8rem 0;}
+
+  table.ledger{width:100%;border-collapse:collapse;font-size:0.85rem;}
+  table.ledger th{
+    text-align:left;font-family:'IBM Plex Mono',monospace;font-size:0.68rem;
+    text-transform:uppercase;letter-spacing:0.04em;color:var(--ink-faint);
+    border-bottom:2px solid var(--navy);padding:0.4rem 0.5rem;
+  }
+  table.ledger td{padding:0.55rem 0.5rem;border-bottom:1px solid var(--rule-soft);vertical-align:middle;}
+  table.ledger tr:last-child td{border-bottom:none;}
+  .bar-wrap{width:90px;height:7px;background:var(--paper-dark);border-radius:4px;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:8px;}
+  .bar-fill{height:100%;}
+  .mini-stamp{
+    font-family:'IBM Plex Mono',monospace;font-size:0.62rem;font-weight:600;
+    padding:2px 7px;border-radius:3px;letter-spacing:0.03em;
+  }
+  .mini-stamp.ok{background:var(--sage-bg);color:var(--sage);}
+  .mini-stamp.short{background:var(--red-bg);color:var(--red);}
+  .mini-stamp.none{background:var(--paper-dark);color:var(--ink-faint);}
+
+  .overall-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0.9rem;margin-bottom:1.4rem;}
+  .metric{background:var(--paper-dark);border-radius:5px;padding:0.8rem 0.9rem;}
+  .metric .n{font-family:'IBM Plex Mono',monospace;font-size:1.35rem;font-weight:600;color:var(--navy-deep);}
+  .metric .l{font-size:0.7rem;color:var(--ink-soft);text-transform:uppercase;letter-spacing:0.03em;margin-top:2px;}
+
+  .hist-day{padding:0.7rem 0;border-bottom:1px solid var(--rule-soft);}
+  .hist-day:last-child{border-bottom:none;}
+  .hist-day .d-head{font-family:'IBM Plex Mono',monospace;font-size:0.75rem;color:var(--ink-soft);margin-bottom:0.4rem;font-weight:600;}
+  .hist-chip{display:inline-flex;align-items:center;gap:5px;font-size:0.78rem;padding:3px 9px;border-radius:4px;margin:2px 4px 2px 0;border:1px solid var(--rule);background:#fff;cursor:pointer;}
+  .hist-chip.p{background:var(--sage-bg);border-color:var(--sage);color:var(--sage);}
+  .hist-chip.a{background:var(--red-bg);border-color:var(--red);color:var(--red);}
+  .hist-chip.c{background:var(--amber-bg);border-color:var(--amber);color:var(--amber);}
+
+  .settings-row{display:grid;grid-template-columns:100px 1fr;gap:1rem;align-items:center;padding:0.5rem 0;border-bottom:1px solid var(--rule-soft);}
+  .settings-row:last-of-type{border-bottom:none;}
+  .settings-row input[type=text]{
+    font-family:'Inter';font-size:0.85rem;padding:0.4rem 0.6rem;border:1px solid var(--rule);border-radius:4px;background:#fff;width:100%;
+  }
+  .sem-row{display:grid;grid-template-columns:110px 1fr 1fr;gap:0.8rem;align-items:center;padding:0.5rem 0;}
+  .sem-row input[type=date]{font-family:'IBM Plex Mono',monospace;font-size:0.8rem;padding:0.35rem 0.5rem;border:1px solid var(--rule);border-radius:4px;width:100%;}
+  .danger-btn{
+    margin-top:1rem;font-family:'IBM Plex Mono',monospace;font-size:0.75rem;
+    background:var(--red-bg);color:var(--red);border:1px solid var(--red);
+    border-radius:4px;padding:0.5rem 1rem;cursor:pointer;
+  }
+  .save-note{font-size:0.72rem;color:var(--ink-faint);font-family:'IBM Plex Mono',monospace;margin-top:0.6rem;}
+  .loading{padding:2rem;text-align:center;color:var(--ink-faint);font-family:'IBM Plex Mono',monospace;font-size:0.85rem;}
+  select{font-family:'IBM Plex Mono',monospace;font-size:0.8rem;padding:0.3rem 0.5rem;border:1px solid var(--rule);border-radius:4px;background:#fff;}
+  @media(max-width:600px){
+    .status-btns button{min-height:38px;padding:0.4rem 0.75rem;}
+    .status-btns{flex-wrap:wrap;}
+    nav.tabs{overflow-x:auto;}
+    nav.tabs button{white-space:nowrap;min-height:40px;}
+    .hist-chip{min-height:34px;}
+    .wrap{padding:1.4rem 1rem 0 2.4rem;}
+    .period-row{grid-template-columns:1fr;gap:0.4rem;}
+    .status-btns{margin-top:0.2rem;}
+    table.ledger{font-size:0.75rem;}
+    .bar-wrap{width:50px;}
+  }
+
+  .fine{font-size:0.72rem;color:var(--ink-faint);font-family:'IBM Plex Mono',monospace;margin:1rem 0 0 0;line-height:1.5;}
+  .body-note{font-size:0.85rem;color:var(--ink-soft);margin-top:0;line-height:1.5;}
+  .hol-banner{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber);border-radius:4px;padding:0.45rem 0.7rem;font-size:0.78rem;margin-bottom:0.6rem;}
+  .table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+  .table-scroll table{min-width:520px;}
+  .hist-chip{font-family:inherit;color:inherit;}
+  .file-btn{display:inline-block;}
+  .file-btn input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;}
+  .file-btn:focus-within{outline:2px solid var(--navy);outline-offset:2px;}
+  .task-row{display:flex;align-items:center;justify-content:space-between;gap:0.6rem;padding:3px 0;font-size:0.8rem;}
+  label.task-row{justify-content:flex-start;cursor:pointer;}
+  .task-row input{width:18px;height:18px;accent-color:var(--sage);}
+  .ec-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0.6rem;align-items:end;margin-bottom:1rem;}
+  .ec-form label{display:flex;flex-direction:column;gap:3px;font-family:'IBM Plex Mono',monospace;font-size:0.65rem;text-transform:uppercase;letter-spacing:0.04em;color:var(--ink-faint);}
+  .ec-form input,.ec-form select,.ec-form textarea{font-family:'Inter',sans-serif;font-size:0.85rem;padding:0.4rem 0.5rem;border:1px solid var(--rule);border-radius:4px;background:#fff;width:100%;text-transform:none;color:var(--ink);}
+  .add-btn{font-family:'IBM Plex Mono',monospace;font-size:0.75rem;background:var(--navy);color:#fff;border:1px solid var(--navy-deep);border-radius:4px;padding:0.5rem 1rem;cursor:pointer;height:34px;}
+  .cover{width:38px;border-radius:2px;display:block;}
+  .ec-form textarea{min-height:60px;grid-column:1/-1;}
+  button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--navy);outline-offset:2px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="punch-col"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+
+  <header>
+    <div class="crest-row">
+      <div>
+        <h1>F.Y.B.A. Attendance Register</h1>
+        <div class="subtitle">K.C. College &middot; HSNC University &middot; A.Y. 2026&ndash;27</div>
+      </div>
+      <div id="stampBox"></div>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" aria-selected="true" data-tab="today" class="active">Today</button>
+    <button role="tab" aria-selected="false" data-tab="subjects">Subjects</button>
+    <button role="tab" aria-selected="false" data-tab="history">History</button>
+    <button role="tab" aria-selected="false" data-tab="overall">Overall</button>
+    <button role="tab" aria-selected="false" data-tab="credits">Credits</button>
+    <button role="tab" aria-selected="false" data-tab="library">Library</button>
+    <button role="tab" aria-selected="false" data-tab="syllabus">Syllabus</button>
+    <button role="tab" aria-selected="false" data-tab="study">Study</button>
+    <button role="tab" aria-selected="false" data-tab="progress">Progress</button>
+    <button role="tab" aria-selected="false" data-tab="settings">Settings</button>
+  </nav>
+
+  <div id="content"><div class="loading">Opening the register&hellip;</div></div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script>
+const STORAGE_KEY = 'fyba-attendance-v1';
+const SYNC_KEY = 'fyba-sync-config-v1';
+const STATUSES = ['present','absent','cancelled'];
+
+// Weekly timetable as it runs in Semester I. Semester II swaps the papers (see SEM_CODE_MAP).
+const TIMETABLE_BASE = {
+  Monday:    [['PSY','9:30\u201310:30'],['POL','10:30\u201311:30'],['GE','11:30\u201312:30']],
+  Tuesday:   [['PSY','9:30\u201310:30'],['POL','10:30\u201311:30'],['GE','11:30\u201312:30']],
+  Wednesday: [['VAC','7:30\u20138:30'],['POL','8:30\u20139:30'],['AEC','9:30\u201310:30'],['ENG','10:30\u201311:30']],
+  Thursday:  [['AEC','7:30\u20138:30'],['ENG','8:30\u20139:30'],['VAC','9:30\u201310:30'],['PSY','10:30\u201311:30']],
+  Friday:    [['VOC','7:30\u20138:30'],['ENG','8:30\u20139:30'],['AEC','9:30\u201310:30'],['PSY','10:30\u201311:30']],
+  Saturday:  [['VOC','7:30\u20138:30'],['POL','8:30\u20139:30'],['IKS','9:30\u201310:30'],['ENG','10:30\u201311:30']],
+  Sunday:    []
+};
+// In Semester II the same slots are taught as Paper II.
+const SEM_CODE_MAP = {};
+
+const DEFAULT_SUBJECTS = {
+  PSY:'Psychology', POL:'Political Science',
+  ENG:'English', AEC:'Ability Enhancement Course', VAC:'Value Added Course',
+  IKS:'Indian Knowledge System', VOC:'Vocational Course', GE:'Generic Elective'
+};
+
+const DEFAULT_SEMS = {
+  sem1:{label:'Semester I', start:'2026-06-30', end:'2026-11-15'},
+  sem2:{label:'Semester II', start:'2026-11-16', end:'2027-04-30'}
+};
+
+// ---- Credits & assessment structure ----
+const ASSESSMENT = {
+  major: { credits:4, parts:[['theory','Theory exam',60],['sle','SLE',15],['mcq','MCQ test',20],['att','Attendance',5]] },
+  minor: { credits:2, parts:[['theory','Theory exam',30],['mcq','MCQ test',20]] },
+  one:   { credits:1, parts:[['sle','SLE (written)',20],['att','Attendance',5]] }
+};
+const COURSE_KIND = {
+  PSY:'major', POL:'major', ENG:'major',
+  AEC:'minor', VAC:'minor', GE:'minor',
+  VOC:'one', IKS:'one'
+};
+const EC_TARGET_HOURS = 60;
+const EC_CREDITS = 2;
+const MAPS = ['tasks','ec','books','units','pyq','marks'];
+const LEGACY = {PSY1:'PSY',PSY2:'PSY',POL1:'POL',POL2:'POL'};
+const KEY_RE = /^[A-Za-z0-9_]{1,40}$/;
+const GRADES = [[80,'O'],[70,'A'],[60,'B'],[50,'C'],[40,'D'],[0,'F']]; // placeholder scale: edit to match your university
+const ROTATION = {1:['PSY','GE'],2:['PSY','GE'],3:['ENG','AEC'],4:['ENG','AEC'],5:['POL','VAC'],6:['POL','VAC'],0:['VOC','IKS']};
+const BLOCK_HRS = {major:3, minor:1, one:1.5};
+const PHASE = {1:'First reading',2:'Second reading',3:'Third reading'};
+const TIME_RE = /^\d{2}:\d{2}$/;
+function minutesOf(t){ const p = t.split(':'); return Number(p[0]) * 60 + Number(p[1]); }
+function kindOf(code){ return COURSE_KIND[code] || null; }
+function totalMarks(kind){ return ASSESSMENT[kind].parts.reduce((n,p)=>n+p[2],0); }
+function attendanceMarks(pct, max){ return pct===null ? null : Math.round(max * pct / 100 * 2) / 2; }
+const CODE_RE = /^[A-Za-z0-9_]{1,12}$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+let state = { subjects:{...DEFAULT_SUBJECTS}, semesters:JSON.parse(JSON.stringify(DEFAULT_SEMS)), records:{}, holidays:[], tasks:{}, ec:{}, books:{}, units:{}, pyq:{}, marks:{} };
+let activeTab = 'today';
+let semView = 'auto';
+let historyLimit = 60;
+let lastToday = fmt(new Date());
+let selectedDate = lastToday;
+
+/* ---------- small helpers ---------- */
+function esc(v){
+  return String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmt(d){
+  // Local calendar date, so India time does not roll back to yesterday.
+  const y = d.getFullYear();
+  const m = String(d.getMonth()+1).padStart(2,'0');
+  const day = String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
+function dayName(dateStr){
+  const d = new Date(dateStr+'T00:00:00');
+  return ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getDay()];
+}
+function prettyDate(dateStr){
+  const d = new Date(dateStr+'T00:00:00');
+  return d.toLocaleDateString('en-IN',{weekday:'short', day:'numeric', month:'short', year:'numeric'});
+}
+function addDays(dateStr, n){
+  const d = new Date(dateStr+'T00:00:00');
+  d.setDate(d.getDate()+n);
+  return fmt(d);
+}
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+
+/* ---------- validation: anything loaded from storage, a backup file or the cloud passes through here ---------- */
+function sanitizeState(raw){
+  const out = { subjects:{...DEFAULT_SUBJECTS}, semesters:clone(DEFAULT_SEMS), records:{}, holidays:[], tasks:{}, ec:{}, books:{}, units:{}, pyq:{}, marks:{} };
+  if(!raw || typeof raw !== 'object') return out;
+  if(raw.subjects && typeof raw.subjects === 'object'){
+    for(const c in raw.subjects){
+      if(!LEGACY[c] && CODE_RE.test(c) && typeof raw.subjects[c] === 'string' && raw.subjects[c].trim()) out.subjects[c] = raw.subjects[c].slice(0,80);
+    }
+  }
+  if(raw.semesters && typeof raw.semesters === 'object'){
+    for(const k in raw.semesters){
+      if(!CODE_RE.test(k)) continue;
+      const s = raw.semesters[k] || {};
+      const base = out.semesters[k] || {label:k, start:'', end:''};
+      out.semesters[k] = {
+        label: (typeof s.label==='string' && s.label.trim()) ? s.label.slice(0,40) : base.label,
+        start: DATE_RE.test(s.start) ? s.start : base.start,
+        end:   DATE_RE.test(s.end)   ? s.end   : base.end
+      };
+    }
+  }
+  if(raw.records && typeof raw.records === 'object'){
+    for(const d in raw.records){
+      if(!DATE_RE.test(d) || !raw.records[d] || typeof raw.records[d] !== 'object') continue;
+      for(const c in raw.records[d]){
+        if(CODE_RE.test(c) && STATUSES.includes(raw.records[d][c])){
+          (out.records[d] = out.records[d] || {})[LEGACY[c] || c] = raw.records[d][c];
+        }
+      }
+    }
+  }
+  if(Array.isArray(raw.holidays)) out.holidays = [...new Set(raw.holidays.filter(d => typeof d==='string' && DATE_RE.test(d)))].sort();
+  if(raw.tasks && typeof raw.tasks === 'object'){
+    for(const k in raw.tasks) if(/^[A-Za-z0-9_]{1,40}$/.test(k) && raw.tasks[k] === true) out.tasks[k] = true;
+  }
+  if(raw.ec && typeof raw.ec === 'object'){
+    for(const k in raw.ec){
+      const e = raw.ec[k];
+      if(!/^[A-Za-z0-9_]{1,40}$/.test(k) || !e || typeof e !== 'object') continue;
+      const hours = Number(e.hours);
+      if(!DATE_RE.test(e.date) || !isFinite(hours) || hours <= 0 || hours > 24) continue;
+      out.ec[k] = {
+        date: e.date,
+        club: String(e.club || '').slice(0,60),
+        event: String(e.event || '').slice(0,100),
+        from: TIME_RE.test(e.from) ? e.from : '',
+        to: TIME_RE.test(e.to) ? e.to : '',
+        hours: Math.round(hours * 100) / 100
+      };
+    }
+  }
+  const S = (v,n) => String(v || '').slice(0,n);
+  if(raw.books && typeof raw.books === 'object') for(const k in raw.books){
+    const b = raw.books[k];
+    if(!KEY_RE.test(k) || !b || !S(b.title,1)) continue;
+    out.books[k] = { title:S(b.title,120), author:S(b.author,80), cat:b.cat==='self'?'self':'curriculum', genre:S(b.genre,40), subject:S(b.subject,40),
+      cover:(typeof b.cover==='string' && b.cover.startsWith('data:image/jpeg;base64,') && b.cover.length<50000) ? b.cover : '',
+      fmt:['pdf','bought'].includes(b.fmt) ? b.fmt : '', status:['toread','reading','done'].includes(b.status) ? b.status : 'toread',
+      deadline:DATE_RE.test(b.deadline) ? b.deadline : '', done:DATE_RE.test(b.done) ? b.done : '' };
+  }
+  if(raw.units && typeof raw.units === 'object') for(const k in raw.units){
+    const u = raw.units[k];
+    if(!KEY_RE.test(k) || !u || !S(u.name,1) || !CODE_RE.test(u.sem) || !CODE_RE.test(u.code)) continue;
+    out.units[k] = { sem:u.sem, code:LEGACY[u.code] || u.code, name:S(u.name,100), w:Math.min(5, Math.max(1, Math.round(Number(u.w)) || 1)), n:Number(u.n) || 0 };
+  }
+  if(raw.pyq && typeof raw.pyq === 'object') for(const k in raw.pyq){
+    const q = raw.pyq[k];
+    if(!KEY_RE.test(k) || !q || !S(q.text,1) || !CODE_RE.test(q.sem) || !CODE_RE.test(q.code)) continue;
+    out.pyq[k] = { sem:q.sem, code:LEGACY[q.code] || q.code, text:S(q.text,400) };
+  }
+  if(raw.marks && typeof raw.marks === 'object') for(const k in raw.marks){
+    const n = Number(raw.marks[k]);
+    if(KEY_RE.test(k) && isFinite(n) && n >= 0 && n <= 100) out.marks[k] = n;
+  }
+  return out;
+}
+
+/* ---------- semesters ---------- */
+function sortedSemKeys(){
+  return Object.keys(state.semesters).sort((a,b)=> state.semesters[a].start < state.semesters[b].start ? -1 : 1);
+}
+// The semester a date belongs to; dates in a gap or outside the year fall to the nearest upcoming/last one.
+function semKeyForDate(dateStr){
+  const keys = sortedSemKeys();
+  for(const k of keys){ const sm = state.semesters[k]; if(dateStr>=sm.start && dateStr<=sm.end) return k; }
+  for(const k of keys){ if(dateStr < state.semesters[k].start) return k; }
+  return keys[keys.length-1];
+}
+function activeSemKey(){
+  if(semView!=='auto' && state.semesters[semView]) return semView;
+  return semKeyForDate(fmt(new Date()));
+}
+function semFilter(key){
+  const sm = state.semesters[key];
+  return d => d>=sm.start && d<=sm.end;
+}
+function periodsFor(semKey, day){
+  const map = SEM_CODE_MAP[semKey] || {};
+  return (TIMETABLE_BASE[day] || []).map(([c,t]) => [map[c] || c, t]);
+}
+// Subjects that exist in a semester: those on its timetable plus any that already have marks in it.
+function codesForSem(key){
+  const set = new Set();
+  for(const day in TIMETABLE_BASE) for(const [c] of periodsFor(key, day)) set.add(c);
+  const f = semFilter(key);
+  for(const d in state.records) if(f(d)) for(const c in state.records[d]) set.add(c);
+  return Object.keys(state.subjects).filter(c => set.has(c));
+}
+function activeStats(){ return computeStats(semFilter(activeSemKey())); }
+function setSemView(v){ semView = v; render(); }
+function semPicker(){
+  const cur = activeSemKey();
+  const opts = sortedSemKeys().map(k=>`<option value="${esc(k)}" ${k===cur?'selected':''}>${esc(state.semesters[k].label)}</option>`).join('');
+  return `<div style="display:flex;align-items:center;gap:0.5rem;font-family:'IBM Plex Mono',monospace;font-size:0.75rem;color:var(--ink-soft);">
+    <label for="semSelect">Viewing</label><select id="semSelect" onchange="setSemView(this.value)">${opts}</select>
+    ${semView==='auto' ? '<span style="color:var(--ink-faint);">(current)</span>' : `<button class="danger-btn" style="margin:0;padding:0.25rem 0.6rem;" onclick="setSemView('auto')">Back to current</button>`}
+  </div>`;
+}
+
+/* ---------- cloud sync: field-level merges, so two devices never overwrite each other wholesale ---------- */
+let syncConfig = null;
+let db = null;
+let syncUnsub = null;
+let syncStatus = 'off';
+let firstSync = true;
+
+function setNote(text){
+  const n = document.getElementById('saveNote');
+  if(n) n.textContent = text;
+}
+function fieldDelete(){ return firebase.firestore.FieldValue.delete(); }
+function syncRef(){ return db.collection('registers').doc(syncConfig.code); }
+
+// Push a partial update. `set(..., {merge:true})` deep-merges maps, so only the touched keys change.
+function remoteMerge(partial){
+  if(!db || !syncConfig) return;
+  syncRef().set(partial, {merge:true})
+    .then(()=> setNote('Saved \u2014 synced across devices.'))
+    .catch(()=> setNote('Saved on this device \u2014 sync failed.'));
+}
+
+function loadSyncConfig(){
+  try{
+    const raw = localStorage.getItem(SYNC_KEY);
+    if(raw) syncConfig = JSON.parse(raw);
+  }catch(e){ syncConfig = null; }
+}
+
+function connectSync(configText, code){
+  let cfg;
+  try{ cfg = JSON.parse(configText); }
+  catch(e){ alert('That does not look like valid Firebase config JSON. Copy the object shown in your Firebase console exactly.'); return; }
+  if(!code || !code.trim()){ alert('Choose a sync code first \u2014 the same code on every device.'); return; }
+  syncConfig = { firebase: cfg, code: code.trim() };
+  localStorage.setItem(SYNC_KEY, JSON.stringify(syncConfig));
+  firstSync = true;
+  initFirebaseSync();
+}
+
+function disconnectSync(){
+  syncConfig = null;
+  localStorage.removeItem(SYNC_KEY);
+  if(syncUnsub){ syncUnsub(); syncUnsub = null; }
+  db = null;
+  syncStatus = 'off';
+  render();
+}
+
+function initFirebaseSync(){
+  if(!syncConfig){ syncStatus = 'off'; return; }
+  try{
+    syncStatus = 'connecting';
+    if(!firebase.apps || firebase.apps.length === 0) firebase.initializeApp(syncConfig.firebase);
+    db = firebase.firestore();
+    if(syncUnsub) syncUnsub();
+    syncUnsub = syncRef().onSnapshot(snap=>{
+      syncStatus = 'connected';
+      // Echo of our own pending write: local state is already correct.
+      if(snap.metadata.hasPendingWrites){ render(); return; }
+      if(!snap.exists){
+        syncRef().set(state).catch(()=>{});
+        firstSync = false;
+        render();
+        return;
+      }
+      applyRemoteState(snap.data(), firstSync);
+      firstSync = false;
+      migrateRecords();
+      render();
+    }, ()=>{
+      syncStatus = 'error';
+      render();
+    });
+  }catch(e){
+    syncStatus = 'error';
+    render();
+  }
+}
+
+// First connection: keep marks that exist only on this device and upload them; after that the cloud copy is the truth.
+function applyRemoteState(data, isFirst){
+  const remote = sanitizeState(data);
+  if(isFirst){
+    const up = {};
+    for(const d in state.records) for(const c in state.records[d]){
+      if(!(remote.records[d] && remote.records[d][c])){
+        (up[d] = up[d] || {})[c] = state.records[d][c];
+        (remote.records[d] = remote.records[d] || {})[c] = state.records[d][c];
+      }
+    }
+    const partial = {};
+    if(Object.keys(up).length) partial.records = up;
+    for(const m of MAPS){
+      const upM = {};
+      for(const k in state[m]) if(!(k in remote[m])){ upM[k] = state[m][k]; remote[m][k] = state[m][k]; }
+      if(Object.keys(upM).length) partial[m] = upM;
+    }
+    if(!Array.isArray(data.holidays) && state.holidays.length) { partial.holidays = state.holidays; remote.holidays = state.holidays; }
+    if(Object.keys(partial).length) remoteMerge(partial);
+  }
+  state = remote;
+  persistLocal();
+}
+
+/* ---------- local storage + record edits ---------- */
+function persistLocal(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return true;
+  }catch(e){
+    setNote('Save failed \u2014 storage is full or blocked.');
+    return false;
+  }
+}
+
+// The single place a lecture mark changes. status = null clears it.
+function setRecord(dateStr, code, status){
+  if(status === null){
+    if(state.records[dateStr]){
+      delete state.records[dateStr][code];
+      if(Object.keys(state.records[dateStr]).length === 0) delete state.records[dateStr];
+    }
+  }else{
+    (state.records[dateStr] = state.records[dateStr] || {})[code] = status;
+  }
+  const ok = persistLocal();
+  if(db && syncConfig){
+    setNote('Saving\u2026');
+    remoteMerge({ records: { [dateStr]: { [code]: status === null ? fieldDelete() : status } } });
+  }else if(ok){
+    setNote('Saved to this device.');
+  }
+}
+
+function setStatus(dateStr, code, status){
+  const cur = state.records[dateStr] && state.records[dateStr][code];
+  setRecord(dateStr, code, cur === status ? null : status);
+  render();
+}
+
+// Semester II marks that were recorded under the Paper I codes belong to Paper II.
+function migrateRecords(){
+  let changed = false;
+  for(const semKey in SEM_CODE_MAP){
+    if(!state.semesters[semKey]) continue;
+    const f = semFilter(semKey);
+    for(const d of Object.keys(state.records)){
+      if(!f(d)) continue;
+      for(const from in SEM_CODE_MAP[semKey]){
+        const to = SEM_CODE_MAP[semKey][from];
+        const st = state.records[d][from];
+        if(!st) continue;
+        if(!state.records[d][to]) setRecord(d, to, st);
+        setRecord(d, from, null);
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
+async function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw) state = sanitizeState(JSON.parse(raw));
+  }catch(e){
+    console.log('No existing register found, starting fresh.');
+  }
+  migrateRecords();
+  loadSyncConfig();
+  if(syncConfig) initFirebaseSync();
+  render();
+}
+
+/* ---------- stats ---------- */
+function computeStats(filterFn){
+  const stats = {};
+  for(const code in state.subjects) stats[code] = {held:0, present:0, absent:0, cancelled:0};
+  for(const dateStr in state.records){
+    if(filterFn && !filterFn(dateStr)) continue;
+    const day = state.records[dateStr];
+    for(const code in day){
+      if(!stats[code]) continue;
+      const s = day[code];
+      if(s==='present'){ stats[code].present++; stats[code].held++; }
+      else if(s==='absent'){ stats[code].absent++; stats[code].held++; }
+      else if(s==='cancelled'){ stats[code].cancelled++; }   // cancelled lectures were never held
+    }
+  }
+  return stats;
+}
+
+function overallPct(stats){
+  let p=0, a=0;
+  for(const code in stats){ p+=stats[code].present; a+=stats[code].absent; }
+  const total = p+a;
+  return total===0 ? null : Math.round((p/total)*100);
+}
+
+// How many more lectures (all attended) bring a semester back to 75%, and the date that lands on.
+// Skips holidays and stops at the semester's last day. code=null means all subjects combined.
+function projectRecovery(code, semKey){
+  semKey = semKey || activeSemKey();
+  const sem = state.semesters[semKey];
+  const stats = computeStats(semFilter(semKey));
+  let present=0, held=0;
+  if(code){
+    const s = stats[code];
+    present = s.present; held = s.present + s.absent;
+  }else{
+    for(const c in stats){ present += stats[c].present; held += stats[c].present + stats[c].absent; }
+  }
+  if(held===0) return {status:'no-data'};
+  if(present/held >= 0.75) return {status:'ok', held, present};
+
+  // (present+x)/(held+x) >= 0.75  =>  x >= 3*held - 4*present
+  const needed = Math.max(0, Math.ceil(3*held - 4*present));
+  if(needed === 0) return {status:'ok', held, present};
+
+  const holidays = new Set(state.holidays);
+  const tomorrow = addDays(fmt(new Date()), 1);
+  let cursor = tomorrow > sem.start ? tomorrow : sem.start;
+  let count = 0;
+  while(cursor <= sem.end){
+    if(!holidays.has(cursor)){
+      const periods = periodsFor(semKey, dayName(cursor));
+      count += code ? periods.filter(([c])=>c===code).length : periods.length;
+      if(count >= needed) return {status:'projected', needed, date:cursor};
+    }
+    cursor = addDays(cursor, 1);
+  }
+  return {status:'beyond-sem', needed, semEnd: sem.end};
+}
+
+function recoveryLectureCell(r){
+  if(r.status==='no-data') return '\u2014';
+  if(r.status==='ok') return `<span class="mini-stamp ok">0 \u00b7 already 75%+</span>`;
+  return `<span class="mini-stamp short">${r.needed}</span>`;
+}
+function recoveryDateCell(r){
+  if(r.status==='no-data' || r.status==='ok') return '\u2014';
+  if(r.status==='beyond-sem') return `<span style="color:var(--red);">not before semester ends</span>`;
+  return esc(prettyDate(r.date));
+}
+
+/* ---------- rendering ---------- */
+function renderStamp(){
+  const stats = activeStats();
+  const pct = overallPct(stats);
+  const box = document.getElementById('stampBox');
+  const semLabel = esc(state.semesters[activeSemKey()].label);
+  if(pct===null){
+    box.innerHTML = `<div class="stamp" title="${semLabel}"><span class="pct">\u2014</span><span class="lbl">no data</span></div>`;
+    return;
+  }
+  const cls = pct>=75 ? '' : 'short';
+  const lbl = pct>=75 ? 'in order' : 'short';
+  box.innerHTML = `<div class="stamp ${cls}" title="${semLabel}"><span class="pct">${pct}%</span><span class="lbl">${lbl}</span></div>`;
+}
+
+function subjName(code){
+  return state.subjects[code] || code;
+}
+
+function renderToday(){
+  const day = dayName(selectedDate);
+  const semKey = semKeyForDate(selectedDate);
+  const periods = periodsFor(semKey, day);
+  const dayRecords = state.records[selectedDate] || {};
+  const isHoliday = state.holidays.includes(selectedDate);
+  let rows = '';
+  if(periods.length===0){
+    rows = `<div class="empty-note">No lectures scheduled \u2014 it's a ${day}.</div>`;
+  }else{
+    periods.forEach(([code,time])=>{
+      const st = dayRecords[code];
+      const name = esc(subjName(code));
+      rows += `<div class="period-row">
+        <div class="p-time">${time}</div>
+        <div class="p-subj">${name}<span class="code">${esc(code)}</span></div>
+        <div class="status-btns">
+          <button class="p ${st==='present'?'on':''}" aria-pressed="${st==='present'}" aria-label="${name}: present" onclick="setStatus('${selectedDate}','${esc(code)}','present')">Present</button>
+          <button class="a ${st==='absent'?'on':''}" aria-pressed="${st==='absent'}" aria-label="${name}: absent" onclick="setStatus('${selectedDate}','${esc(code)}','absent')">Absent</button>
+          <button class="c ${st==='cancelled'?'on':''}" aria-pressed="${st==='cancelled'}" aria-label="${name}: cancelled" onclick="setStatus('${selectedDate}','${esc(code)}','cancelled')">Cancelled</button>
+        </div>
+      </div>`;
+    });
+  }
+  return `
+  <div class="panel">
+    <h2>
+      <span>${esc(prettyDate(selectedDate))}</span>
+      <div class="date-nav">
+        <button aria-label="Previous day" onclick="shiftDate(-1)">&larr;</button>
+        <input type="date" id="dateInput" aria-label="Pick a date" value="${selectedDate}">
+        <button aria-label="Next day" onclick="shiftDate(1)">&rarr;</button>
+        <button onclick="goToday()" style="width:auto;padding:0 10px;font-family:'IBM Plex Mono',monospace;font-size:0.72rem;">Today</button>
+      </div>
+    </h2>
+    ${isHoliday ? `<div class="hol-banner">Marked as a holiday in Settings \u2014 skipped in the 75% projection.</div>` : ''}
+    ${rows}
+    <div class="save-note" id="saveNote" role="status">&nbsp;</div>
+  </div>`;
+}
+
+function renderSubjects(){
+  const semKey = activeSemKey();
+  const stats = computeStats(semFilter(semKey));
+  let rows = '';
+  for(const code of codesForSem(semKey)){
+    const s = stats[code];
+    const total = s.present + s.absent;
+    const pct = total===0 ? null : Math.round((s.present/total)*100);
+    const barColor = pct===null ? 'var(--rule)' : (pct>=75 ? 'var(--sage)' : 'var(--red)');
+    const stampCls = pct===null ? 'none' : (pct>=75 ? 'ok' : 'short');
+    const stampTxt = pct===null ? 'no data' : (pct>=75 ? 'in order' : 'short');
+    const r = projectRecovery(code, semKey);
+    rows += `<tr>
+      <td>${esc(subjName(code))}<div style="font-family:'IBM Plex Mono',monospace;font-size:0.65rem;color:var(--ink-faint);">${esc(code)}</div></td>
+      <td>${s.held}</td>
+      <td>${s.present}</td>
+      <td>${s.absent}</td>
+      <td>${s.cancelled}</td>
+      <td>
+        <span class="bar-wrap"><span class="bar-fill" style="width:${pct===null?0:pct}%;background:${barColor};"></span></span>
+        <span class="mini-stamp ${stampCls}">${pct===null? '\u2014' : pct+'%'} &middot; ${stampTxt}</span>
+      </td>
+      <td>${recoveryLectureCell(r)}</td>
+      <td>${recoveryDateCell(r)}</td>
+    </tr>`;
+  }
+  return `
+  <div class="panel">
+    <h2><span>Subject-wise ledger &middot; ${esc(state.semesters[semKey].label)}</span>${semPicker()}</h2>
+    <div class="table-scroll"><table class="ledger">
+      <thead><tr><th>Subject</th><th>Held</th><th>Present</th><th>Absent</th><th>Cancelled</th><th>Attendance</th><th>Lectures to 75%</th><th>Reaches 75% on</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+    <p class="fine">75% is the usual University of Mumbai eligibility threshold, calculated separately for each semester. Held = present + absent; cancelled lectures were never held, so they are shown but not counted in the percentage. "Lectures to 75%" and "Reaches 75% on" assume every future lecture of that subject is attended with none cancelled, counted forward from tomorrow through the weekly timetable, skipping holidays, up to the end of the semester shown.</p>
+  </div>`;
+}
+
+function renderOverall(){
+  const semKey = activeSemKey();
+  const stats = computeStats(semFilter(semKey));
+  let held=0, present=0, absent=0, cancelled=0;
+  for(const c in stats){ held+=stats[c].held; present+=stats[c].present; absent+=stats[c].absent; cancelled+=stats[c].cancelled; }
+  const pct = overallPct(stats);
+
+  const semRows = sortedSemKeys().map(key=>{
+    const sem = state.semesters[key];
+    const p = overallPct(computeStats(semFilter(key)));
+    const cls = p===null?'none':(p>=75?'ok':'short');
+    return `<tr><td>${esc(sem.label)}</td><td>${esc(sem.start)} &ndash; ${esc(sem.end)}</td><td><span class="mini-stamp ${cls}">${p===null?'no data':p+'%'}</span></td></tr>`;
+  }).join('');
+
+  return `
+  <div class="panel">
+    <h2><span>Overall standing &middot; ${esc(state.semesters[semKey].label)}</span>${semPicker()}</h2>
+    <div class="overall-grid">
+      <div class="metric"><div class="n">${held}</div><div class="l">Lectures held</div></div>
+      <div class="metric"><div class="n">${present}</div><div class="l">Present</div></div>
+      <div class="metric"><div class="n">${absent}</div><div class="l">Absent</div></div>
+      <div class="metric"><div class="n">${cancelled}</div><div class="l">Cancelled</div></div>
+      <div class="metric"><div class="n">${pct===null?'\u2014':pct+'%'}</div><div class="l">Overall</div></div>
+    </div>
+    <div class="table-scroll"><table class="ledger">
+      <thead><tr><th>Semester</th><th>Range</th><th>Attendance</th></tr></thead>
+      <tbody>${semRows}</tbody>
+    </table></div>
+  </div>
+  ${renderRecoveryPanel()}`;
+}
+
+function renderRecoveryPanel(){
+  const semKey = activeSemKey();
+  const semLabel = esc(state.semesters[semKey].label);
+  const overallR = projectRecovery(null, semKey);
+  let overallLine;
+  if(overallR.status==='no-data') overallLine = `No lectures marked yet.`;
+  else if(overallR.status==='ok') overallLine = `<span class="mini-stamp ok">Already at 75% or above.</span>`;
+  else if(overallR.status==='beyond-sem') overallLine = `<span class="mini-stamp short">Needs ${overallR.needed} more present lectures in a row \u2014 not reachable before ${semLabel} ends (${esc(prettyDate(overallR.semEnd))}).</span>`;
+  else overallLine = `<span class="mini-stamp short">${overallR.needed} more lecture${overallR.needed===1?'':'s'} in a row, present, no absences \u2014 reaches 75% on ${esc(prettyDate(overallR.date))}.</span>`;
+
+  let subjRows = '';
+  for(const code of codesForSem(semKey)){
+    const r = projectRecovery(code, semKey);
+    if(r.status==='no-data') continue;
+    subjRows += `<tr><td>${esc(subjName(code))}</td><td>${recoveryLectureCell(r)}</td><td>${recoveryDateCell(r)}</td></tr>`;
+  }
+
+  return `
+  <div class="panel">
+    <h2>Path back to 75% &middot; ${semLabel}</h2>
+    <p style="font-size:0.85rem;color:var(--ink-soft);margin-top:0;">${overallLine}</p>
+    ${subjRows ? `<div class="table-scroll"><table class="ledger" style="margin-top:0.6rem;">
+      <thead><tr><th>Subject</th><th>Lectures to 75%</th><th>Reaches 75% on</th></tr></thead>
+      <tbody>${subjRows}</tbody>
+    </table></div>` : ''}
+    <p class="fine">Projections assume every remaining scheduled lecture is attended and none are cancelled, walked forward through the weekly timetable from tomorrow, only within the semester shown, skipping any holidays added in Settings.</p>
+  </div>`;
+}
+
+function taskKey(semKey, code, part){ return `${semKey}_${code}_${part}`; }
+
+function toggleTask(key){
+  if(state.tasks[key]) delete state.tasks[key]; else state.tasks[key] = true;
+  persistLocal();
+  if(db && syncConfig) remoteMerge({ tasks: { [key]: state.tasks[key] ? true : fieldDelete() } });
+  render();
+}
+
+function renderCredits(){
+  const semKey = activeSemKey();
+  const stats = computeStats(semFilter(semKey));
+  let creditTotal = 0, rows = '';
+  for(const code of codesForSem(semKey)){
+    const kind = kindOf(code);
+    if(!kind) continue;
+    const A = ASSESSMENT[kind];
+    creditTotal += A.credits;
+    const s = stats[code];
+    const held = s.present + s.absent;
+    const attPct = held === 0 ? null : Math.round(s.present / held * 100);
+    let done = 0, count = 0;
+    const boxes = A.parts.map(([part, label, max]) => {
+      if(part === 'att'){
+        const m = attendanceMarks(attPct, max);
+        const cls = attPct === null ? 'none' : (attPct >= 75 ? 'ok' : 'short');
+        return `<div class="task-row"><span>${label} (${max})</span><span class="mini-stamp ${cls}">${m === null ? 'no data' : m + ' / ' + max + ' \u00b7 ' + attPct + '%'}</span></div>`;
+      }
+      const key = taskKey(semKey, code, part);
+      const on = !!state.tasks[key];
+      count++; if(on) done++;
+      return `<label class="task-row"><input type="checkbox" ${on ? 'checked' : ''} onchange="toggleTask('${key}')"><span>${label} (${max})</span></label>`;
+    }).join('');
+    rows += `<tr>
+      <td>${esc(subjName(code))}<div style="font-family:'IBM Plex Mono',monospace;font-size:0.65rem;color:var(--ink-faint);">${esc(code)}</div></td>
+      <td>${A.credits}</td>
+      <td>${totalMarks(kind)}</td>
+      <td>${boxes}</td>
+      <td>${done} / ${count}</td>
+    </tr>`;
+  }
+  return `
+  <div class="panel">
+    <h2><span>Credits &amp; assessment &middot; ${esc(state.semesters[semKey].label)}</span>${semPicker()}</h2>
+    <div class="overall-grid">
+      <div class="metric"><div class="n">${creditTotal}</div><div class="l">Course credits</div></div>
+      <div class="metric"><div class="n">${EC_CREDITS}</div><div class="l">Extracurricular credits</div></div>
+      <div class="metric"><div class="n">${creditTotal + EC_CREDITS}</div><div class="l">Total credits</div></div>
+    </div>
+    <div class="table-scroll"><table class="ledger">
+      <thead><tr><th>Course</th><th>Credits</th><th>Marks</th><th>Tasks</th><th>Done</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+    <p class="fine">Tick each task as you complete it. Attendance marks are not ticked: they are worked out from your attendance percentage on the Subjects tab.</p>
+  </div>`;
+}
+
+function addEcEntry(){
+  const v = id => document.getElementById(id).value.trim();
+  const date = v('ecDate'), club = v('ecClub'), event = v('ecEvent'), from = v('ecFrom'), to = v('ecTo');
+  if(!DATE_RE.test(date) || !club || !event || !TIME_RE.test(from) || !TIME_RE.test(to)){
+    alert('Fill in the date, club, event and both times.');
+    return;
+  }
+  const hours = Math.round((minutesOf(to) - minutesOf(from)) / 60 * 100) / 100;
+  if(hours <= 0 || hours > 24){
+    alert('The end time must be after the start time, on the same day.');
+    return;
+  }
+  const id = 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const entry = { date, club: club.slice(0,60), event: event.slice(0,100), from, to, hours };
+  state.ec[id] = entry;
+  persistLocal();
+  remoteMerge({ ec: { [id]: entry } });
+  render();
+}
+
+function deleteEcEntry(id){
+  if(!state.ec[id]) return;
+  if(!confirm('Delete this log entry?')) return;
+  delete state.ec[id];
+  persistLocal();
+  if(db && syncConfig) remoteMerge({ ec: { [id]: fieldDelete() } });
+  render();
+}
+
+function renderEcLog(semKey){
+  const ids = Object.keys(state.ec)
+    .filter(id => semKeyForDate(state.ec[id].date) === semKey)
+    .sort((a, b) => state.ec[b].date.localeCompare(state.ec[a].date));
+  let total = 0;
+  for(const id of ids) total += state.ec[id].hours;
+  total = Math.round(total * 100) / 100;
+  const left = Math.max(0, Math.round((EC_TARGET_HOURS - total) * 100) / 100);
+  const pct = Math.min(100, Math.round(total / EC_TARGET_HOURS * 100));
+  const earned = total >= EC_TARGET_HOURS ? EC_CREDITS : 0;
+  const rows = ids.map(id => {
+    const e = state.ec[id];
+    return `<tr>
+      <td>${esc(e.date)}</td>
+      <td>${esc(e.club)}</td>
+      <td>${esc(e.event)}</td>
+      <td>${e.hours}</td>
+      <td>${esc(e.from)}</td>
+      <td>${esc(e.to)}</td>
+      <td><button class="danger-btn" style="margin:0;padding:0.2rem 0.55rem;" aria-label="Delete entry" onclick="deleteEcEntry('${id}')">&times;</button></td>
+    </tr>`;
+  }).join('');
+  return `
+  <div class="panel">
+    <h2><span>Extracurricular logbook &middot; ${esc(state.semesters[semKey].label)}</span></h2>
+    <div class="overall-grid">
+      <div class="metric"><div class="n">${total}</div><div class="l">Hours logged</div></div>
+      <div class="metric"><div class="n">${left}</div><div class="l">Hours to go</div></div>
+      <div class="metric"><div class="n">${earned} / ${EC_CREDITS}</div><div class="l">Credits earned</div></div>
+    </div>
+    <div class="bar-wrap" style="display:block;width:100%;height:9px;margin:0 0 4px 0;"><div class="bar-fill" style="width:${pct}%;background:var(--sage);"></div></div>
+    <p class="fine" style="margin:0 0 1.2rem 0;">${pct}% of ${EC_TARGET_HOURS} hours</p>
+    <div class="ec-form">
+      <label>Date<input type="date" id="ecDate" value="${fmt(new Date())}"></label>
+      <label>Club<input type="text" id="ecClub" maxlength="60"></label>
+      <label>Event<input type="text" id="ecEvent" maxlength="100"></label>
+      <label>From<input type="time" id="ecFrom"></label>
+      <label>To<input type="time" id="ecTo"></label>
+      <button class="add-btn" onclick="addEcEntry()">Add entry</button>
+    </div>
+    <div class="table-scroll"><table class="ledger">
+      <thead><tr><th>Date</th><th>Club</th><th>Event</th><th>Hours</th><th>From</th><th>To</th><th></th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="7" class="empty-note">No entries yet for this semester.</td></tr>'}</tbody>
+    </table></div>
+    <p class="fine">Hours are worked out from the From and To times. ${EC_TARGET_HOURS} hours in a semester earns ${EC_CREDITS} credits.</p>
+  </div>`;
+}
+
+/* ---------- shared helpers for the new tabs ---------- */
+function putKey(m, k, v){ state[m][k] = v; persistLocal(); remoteMerge({ [m]: { [k]: v } }); }
+function delKey(m, k){ delete state[m][k]; persistLocal(); if(db && syncConfig) remoteMerge({ [m]: { [k]: fieldDelete() } }); }
+function delKeyR(m, k){ if(confirm('Delete this entry?')){ delKey(m, k); render(); } }
+function newId(p){ return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function val(id){ return document.getElementById(id).value.trim(); }
+function dk(d){ return d.replace(/-/g, ''); }
+function ck(key, label){ return `<label class="task-row"><input type="checkbox" ${state.tasks[key] ? 'checked' : ''} onchange="toggleTask('${key}')"><span>${label}</span></label>`; }
+function weekday(d){ return new Date(d + 'T00:00:00').getDay(); }
+
+/* ---------- Library (PDFs stay on this device in IndexedDB; covers are shrunk and synced) ---------- */
+function pdfOp(mode, fn){
+  return new Promise((ok, no) => {
+    const r = indexedDB.open('fyba-pdfs', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('f');
+    r.onerror = () => no(r.error);
+    r.onsuccess = () => { const t = r.result.transaction('f', mode); const q = fn(t.objectStore('f')); t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error); };
+  });
+}
+async function openPdf(id){
+  try{
+    const f = await pdfOp('readonly', st => st.get(id));
+    if(!f){ alert('No PDF is stored on this device for this book.'); return; }
+    window.open(URL.createObjectURL(f), '_blank');
+  }catch(e){ alert('Could not open the PDF.'); }
+}
+function coverFrom(file){
+  return new Promise(ok => {
+    if(!file) return ok('');
+    const r = new FileReader();
+    r.onerror = () => ok('');
+    r.onload = () => {
+      const im = new Image();
+      im.onerror = () => ok('');
+      im.onload = () => { const w = 150, h = Math.round(im.height * w / im.width), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h); ok(c.toDataURL('image/jpeg', 0.7)); };
+      im.src = r.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+async function addBook(){
+  const title = val('bkTitle');
+  if(!title){ alert('Enter the title.'); return; }
+  const id = newId('b'), f = document.getElementById('bkFile').files[0], fm = document.getElementById('bkFmt').value;
+  const cover = await coverFrom(document.getElementById('bkCover').files[0]);
+  let fmt2 = fm;
+  if(fm === 'pdf' && f){ try{ await pdfOp('readwrite', st => st.put(f, id)); }catch(e){ alert('The PDF could not be stored on this device.'); fmt2 = ''; } }
+  else if(fm === 'pdf') fmt2 = '';
+  putKey('books', id, { title:title.slice(0,120), author:val('bkAuthor').slice(0,80), cat:document.getElementById('bkCat').value, genre:val('bkGenre').slice(0,40), subject:val('bkSubj').slice(0,40), cover, fmt:fmt2, status:'toread', deadline:DATE_RE.test(val('bkDue')) ? val('bkDue') : '', done:'' });
+  render();
+}
+function setBook(id, patch){ putKey('books', id, { ...state.books[id], ...patch }); render(); }
+function deleteBook(id){ if(!confirm('Delete this book?')) return; delKey('books', id); pdfOp('readwrite', st => st.delete(id)).catch(()=>{}); render(); }
+
+function renderLibrary(){
+  const today = fmt(new Date()), ym = today.slice(0,7), ids = Object.keys(state.books), B = i => state.books[i];
+  const doneNow = ids.filter(i => B(i).status === 'done' && B(i).done.startsWith(ym)).length;
+  const list = st => ids.filter(i => B(i).status === st).sort((a,b) => (B(a).deadline || '9').localeCompare(B(b).deadline || '9'));
+  const line = i => { const b = B(i), late = b.deadline && b.deadline < today; return `<div class="task-row"><span>${esc(b.title)} <span class="fine">${esc(b.author)}</span></span><span class="mini-stamp ${late ? 'short' : 'none'}">${b.deadline ? esc(b.deadline) : 'no deadline'}</span></div>`; };
+  const block = (t, st) => `<h3 style="font-size:0.85rem;margin:0.8rem 0 0.3rem;">${t}</h3>` + (list(st).map(line).join('') || '<div class="empty-note">Nothing here.</div>');
+  const rows = ids.sort((a,b) => B(a).title.localeCompare(B(b).title)).map(i => { const b = B(i);
+    return `<tr><td>${b.cover ? `<img class="cover" src="${b.cover}" alt="">` : ''}</td><td>${esc(b.title)}</td><td>${esc(b.author)}</td><td>${b.cat === 'self' ? 'Self' : 'Curriculum'}</td><td>${esc(b.genre)}</td><td>${esc(b.subject)}</td>
+    <td>${b.fmt === 'pdf' ? `<button class="hist-chip" onclick="openPdf('${i}')">Open PDF</button>` : (b.fmt === 'bought' ? 'Bought' : '')}</td>
+    <td>${['toread','reading','done'].map(st => `<button class="hist-chip ${b.status === st ? 'p' : ''}" onclick="setBook('${i}',{status:'${st}',done:'${st === 'done' ? today : ''}'})">${st === 'toread' ? 'To read' : st === 'reading' ? 'Reading' : 'Done'}</button>`).join('')}</td>
+    <td><button class="danger-btn" style="margin:0;padding:0.2rem 0.55rem;" aria-label="Delete book" onclick="deleteBook('${i}')">&times;</button></td></tr>`; }).join('');
+  return `<div class="panel"><h2><span>Reading goal</span></h2>
+    <div class="overall-grid"><div class="metric"><div class="n">${doneNow} / 1</div><div class="l">Finished this month</div></div></div>
+    ${block('Reading now', 'reading')}${block('To read', 'toread')}</div>
+  <div class="panel"><h2><span>Library</span></h2>
+    <div class="ec-form">
+      <label>Title<input type="text" id="bkTitle" maxlength="120"></label><label>Author<input type="text" id="bkAuthor" maxlength="80"></label>
+      <label>Category<select id="bkCat"><option value="curriculum">Curriculum</option><option value="self">Self worked</option></select></label>
+      <label>Genre<input type="text" id="bkGenre" maxlength="40"></label><label>Subject<input type="text" id="bkSubj" maxlength="40"></label>
+      <label>Format<select id="bkFmt"><option value="bought">Bought</option><option value="pdf">PDF</option></select></label>
+      <label>PDF file<input type="file" id="bkFile" accept="application/pdf"></label><label>Cover image<input type="file" id="bkCover" accept="image/*"></label>
+      <label>Deadline<input type="date" id="bkDue"></label><button class="add-btn" onclick="addBook()">Add book</button></div>
+    <div class="table-scroll"><table class="ledger"><thead><tr><th></th><th>Title</th><th>Author</th><th>Category</th><th>Genre</th><th>Subject</th><th>Format</th><th>Status</th><th></th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="9" class="empty-note">No books yet.</td></tr>'}</tbody></table></div>
+    <p class="fine">PDFs are kept in this browser only (too large to sync), so add them again on each device. Covers and details sync.</p></div>`;
+}
+
+/* ---------- Syllabus + planner ---------- */
+let synCode = null;
+function setSyn(c){ synCode = c; render(); }
+function unitsFor(sk, code){ return Object.keys(state.units).filter(i => state.units[i].sem === sk && state.units[i].code === code).sort((a,b) => state.units[a].n - state.units[b].n); }
+function studyDays(sk, code){
+  const sm = state.semesters[sk], out = [];
+  for(let d = sm.start; d <= sm.end; d = addDays(d, 1)) if(!state.holidays.includes(d) && ROTATION[weekday(d)].includes(code)) out.push(d);
+  return out;
+}
+// Last 25% of a subject's study days is Third Reading. The rest is shared out by unit weight; each unit's share starts with First Reading (first third) then Second Reading.
+function planFor(sk, code){
+  const D = studyDays(sk, code), U = unitsFor(sk, code), plan = {};
+  if(!D.length || !U.length) return plan;
+  const cut = Math.floor(D.length * 0.75), tot = U.reduce((n,i) => n + state.units[i].w, 0);
+  const spread = (days, fn) => { let acc = 0, pos = 0; U.forEach(i => { acc += state.units[i].w; const end = Math.round(days.length * acc / tot); fn(i, days.slice(pos, end)); pos = end; }); };
+  spread(D.slice(0, cut), (i, ds) => { const k = Math.ceil(ds.length / 3); ds.forEach((d, x) => plan[d] = { uid:i, phase:x < k ? 1 : 2 }); });
+  spread(D.slice(cut), (i, ds) => ds.forEach(d => plan[d] = { uid:i, phase:3 }));
+  return plan;
+}
+function addUnit(){
+  const sk = activeSemKey(), name = val('unName');
+  if(!name){ alert('Enter a unit name.'); return; }
+  putKey('units', newId('u'), { sem:sk, code:synCode, name:name.slice(0,100), w:Math.min(5, Math.max(1, parseInt(val('unW')) || 1)), n:unitsFor(sk, synCode).length + 1 });
+  render();
+}
+function addPyq(){
+  const t = val('pyText');
+  if(!t){ alert('Type the question.'); return; }
+  putKey('pyq', newId('q'), { sem:activeSemKey(), code:synCode, text:t.slice(0,400) });
+  render();
+}
+function renderSyllabus(){
+  const sk = activeSemKey(), codes = codesForSem(sk).filter(c => kindOf(c));
+  if(!codes.includes(synCode)) synCode = codes[0];
+  const plan = planFor(sk, synCode);
+  const rg = (u, p) => { const ds = Object.keys(plan).filter(d => plan[d].uid === u && plan[d].phase === p).sort(); return ds.length ? ds[0].slice(5) + ' to ' + ds[ds.length-1].slice(5) : '-'; };
+  const chips = codes.map(c => `<button class="hist-chip ${c === synCode ? 'p' : ''}" onclick="setSyn('${c}')">${esc(c)}</button>`).join('');
+  const rows = unitsFor(sk, synCode).map(u => `<tr><td>${state.units[u].n}. ${esc(state.units[u].name)}</td><td>${state.units[u].w}</td>` +
+    [1,2,3].map(p => `<td>${ck(u + '_' + p, '')}<div class="fine" style="margin:0;">${rg(u, p)}</div></td>`).join('') +
+    `<td><button class="danger-btn" style="margin:0;padding:0.2rem 0.55rem;" aria-label="Delete unit" onclick="delKeyR('units','${u}')">&times;</button></td></tr>`).join('');
+  const qs = Object.keys(state.pyq).filter(q => state.pyq[q].sem === sk && state.pyq[q].code === synCode).sort();
+  return `<div class="panel"><h2><span>Syllabus &middot; ${esc(state.semesters[sk].label)}</span>${semPicker()}</h2><div>${chips}</div>
+    <div class="ec-form" style="margin-top:1rem;"><label>Unit name<input type="text" id="unName" maxlength="100"></label><label>Weight (1 to 5)<input type="number" id="unW" min="1" max="5" value="2"></label><button class="add-btn" onclick="addUnit()">Add unit</button></div>
+    <div class="table-scroll"><table class="ledger"><thead><tr><th>Unit</th><th>Weight</th><th>First</th><th>Second</th><th>Third</th><th></th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="6" class="empty-note">Add the units of this subject. Dates appear here once you do.</td></tr>'}</tbody></table></div>
+    <p class="fine">Study days follow your rotation and skip holidays. The last quarter of a subject's days is Third Reading. Heavier units get more days.</p></div>
+  <div class="panel"><h2><span>Past year questions &middot; ${esc(synCode || '')}</span></h2>
+    <div class="ec-form"><label style="grid-column:1/-1;">Question<textarea id="pyText" maxlength="400"></textarea></label><button class="add-btn" onclick="addPyq()">Add question</button></div>
+    ${qs.map(q => `<div class="task-row">${ck(q + '_w', esc(state.pyq[q].text))}<button class="danger-btn" style="margin:0;padding:0.2rem 0.55rem;" aria-label="Delete question" onclick="delKeyR('pyq','${q}')">&times;</button></div>`).join('') || '<div class="empty-note">No questions yet.</div>'}</div>`;
+}
+function renderStudy(){
+  const today = fmt(new Date()), sk = semKeyForDate(today);
+  const card = d => ROTATION[weekday(d)].map(code => {
+    const p = planFor(sk, code)[d], u = p && state.units[p.uid];
+    const qs = Object.keys(state.pyq).filter(q => state.pyq[q].sem === sk && state.pyq[q].code === code && !state.tasks[q + '_w']).sort().slice(0, 2);
+    return `<div class="hist-day"><div class="d-head">${esc(subjName(code))} &middot; ${BLOCK_HRS[kindOf(code)]} hr</div>` +
+      (u ? ck('s' + dk(d) + code, `${PHASE[p.phase]}: ${esc(u.name)}`) : `<div class="empty-note">${unitsFor(sk, code).length ? 'No study slot on this date.' : 'Add units for this subject in the Syllabus tab.'}</div>`) +
+      qs.map(q => ck(q + '_w', 'PYQ: ' + esc(state.pyq[q].text))).join('') + '</div>';
+  }).join('');
+  const up = [1,2,3,4,5,6].map(n => addDays(today, n)).map(d => `<tr><td>${esc(d)}</td><td>${ROTATION[weekday(d)].map(c => { const p = planFor(semKeyForDate(d), c)[d], u = p && state.units[p.uid]; return esc(c) + ': ' + (u ? esc(u.name) + ' (' + PHASE[p.phase].split(' ')[0] + ')' : '-'); }).join(' | ')}</td></tr>`).join('');
+  return `<div class="panel"><h2><span>Today &middot; ${esc(today)}</span></h2>${state.holidays.includes(today) ? '<div class="hol-banner">Marked as a holiday.</div>' : ''}${card(today)}
+    <div class="hist-day"><div class="d-head">Current affairs &middot; 1.5 hr</div>${ck('ca' + dk(today), 'Answer written')}</div></div>
+  <div class="panel"><h2><span>Coming up</span></h2><div class="table-scroll"><table class="ledger"><tbody>${up}</tbody></table></div></div>`;
+}
+
+/* ---------- Progress ---------- */
+function setMark(code, v, tot){
+  const k = activeSemKey() + '_' + code, n = parseFloat(v);
+  if(v === '' || !isFinite(n)){ if(state.marks[k] !== undefined) delKey('marks', k); }
+  else putKey('marks', k, Math.min(tot, Math.max(0, Math.round(n * 2) / 2)));
+  setTimeout(render, 0);
+}
+function renderProgress(){
+  const sk = activeSemKey(), stats = computeStats(semFilter(sk)), W = { a:[0,0], s:[0,0], m:[0,0] };
+  const add = (k, cr, v) => { if(v !== null){ W[k][0] += cr * v; W[k][1] += cr; } };
+  let rows = '';
+  for(const code of codesForSem(sk)){
+    const kind = kindOf(code); if(!kind) continue;
+    const A = ASSESSMENT[kind], s = stats[code], held = s.present + s.absent, att = held ? Math.round(s.present / held * 100) : null;
+    const us = unitsFor(sk, code), syl = us.length ? Math.round(us.reduce((n,u) => n + [1,2,3].filter(p => state.tasks[u + '_' + p]).length, 0) / (us.length * 3) * 100) : null;
+    const parts = A.parts.filter(p => p[0] !== 'att'), done = parts.filter(p => state.tasks[taskKey(sk, code, p[0])]).length;
+    const mk = state.marks[sk + '_' + code], tot = totalMarks(kind), mp = mk === undefined ? null : Math.round(mk / tot * 100);
+    add('a', A.credits, att); add('s', A.credits, syl); add('m', A.credits, mp);
+    rows += `<tr><td>${esc(subjName(code))}</td><td>${A.credits}</td><td><span class="mini-stamp ${att === null ? 'none' : att >= 75 ? 'ok' : 'short'}">${att === null ? 'no data' : att + '%'}</span></td><td>${syl === null ? '-' : syl + '%'}</td><td>${done} / ${parts.length}</td>
+      <td><input type="number" min="0" max="${tot}" step="0.5" value="${mk === undefined ? '' : mk}" style="width:64px;" onchange="setMark('${code}', this.value, ${tot})"> / ${tot}</td><td>${mp === null ? '-' : GRADES.find(g => mp >= g[0])[1]}</td></tr>`;
+  }
+  const w = a => a[1] ? Math.round(a[0] / a[1]) + '%' : '-';
+  return `<div class="panel"><h2><span>Progress &middot; ${esc(state.semesters[sk].label)}</span>${semPicker()}</h2>
+    <div class="overall-grid"><div class="metric"><div class="n">${w(W.a)}</div><div class="l">Attendance (credit weighted)</div></div><div class="metric"><div class="n">${w(W.s)}</div><div class="l">Syllabus covered</div></div><div class="metric"><div class="n">${w(W.m)}</div><div class="l">Marks (entered so far)</div></div></div>
+    <div class="table-scroll"><table class="ledger"><thead><tr><th>Course</th><th>Credits</th><th>Attendance</th><th>Syllabus</th><th>Tasks</th><th>Marks</th><th>Grade</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="fine">Syllabus is the share of First, Second and Third readings you have ticked. Grades use a placeholder scale (80+ O, 70+ A, 60+ B, 50+ C, 40+ D) until you give me your university's.</p></div>`;
+}
+
+function renderHistory(){
+  const dates = Object.keys(state.records).sort().reverse();
+  if(dates.length===0){
+    return `<div class="panel"><h2>History</h2><div class="empty-note">Nothing marked yet. Start on the Today tab.</div></div>`;
+  }
+  let rows = '';
+  dates.slice(0, historyLimit).forEach(dateStr=>{
+    const day = state.records[dateStr];
+    let chips = '';
+    for(const code in day){
+      const st = day[code];
+      const letter = st==='present'?'P':st==='absent'?'A':'C';
+      chips += `<button type="button" class="hist-chip ${st[0]}" onclick="cycleFromHistory('${dateStr}','${esc(code)}')">${esc(subjName(code))} &middot; ${letter}</button>`;
+    }
+    rows += `<div class="hist-day"><div class="d-head">${esc(prettyDate(dateStr))}</div>${chips}</div>`;
+  });
+  const more = dates.length > historyLimit
+    ? `<button class="danger-btn" style="background:var(--paper-dark);color:var(--ink-soft);border-color:var(--rule);" onclick="showMoreHistory()">Show 60 more (${dates.length - historyLimit} older days)</button>` : '';
+  return `<div class="panel"><h2>History</h2>${rows}${more}
+    <p class="fine">Tap a chip to cycle Present &rarr; Absent &rarr; Cancelled &rarr; clear.</p>
+  </div>`;
+}
+function showMoreHistory(){ historyLimit += 60; render(); }
+
+function cycleFromHistory(dateStr, code){
+  const order = ['present','absent','cancelled', null];
+  const cur = (state.records[dateStr] && state.records[dateStr][code]) || null;
+  const next = order[(order.indexOf(cur)+1) % order.length];
+  setRecord(dateStr, code, next);
+  render();
+}
+
+function renderSettings(){
+  let subjRows = '';
+  for(const code in state.subjects){
+    subjRows += `<div class="settings-row">
+      <label for="subj_${esc(code)}" style="font-family:'IBM Plex Mono',monospace;font-size:0.72rem;color:var(--ink-faint);">${esc(code)}</label>
+      <input type="text" id="subj_${esc(code)}" value="${esc(state.subjects[code])}" onchange="renameSubject('${esc(code)}', this.value)">
+    </div>`;
+  }
+  let semRows = '';
+  for(const key of sortedSemKeys()){
+    const sem = state.semesters[key];
+    semRows += `<div class="sem-row">
+      <input type="text" aria-label="Semester name" value="${esc(sem.label)}" onchange="editSem('${esc(key)}','label',this.value)">
+      <input type="date" aria-label="${esc(sem.label)} start" value="${esc(sem.start)}" onchange="editSem('${esc(key)}','start',this.value)">
+      <input type="date" aria-label="${esc(sem.label)} end" value="${esc(sem.end)}" onchange="editSem('${esc(key)}','end',this.value)">
+    </div>`;
+  }
+  const statusLabel = {off:'Not connected \u2014 saving to this device only.', connecting:'Connecting\u2026', connected:'Connected \u2014 syncing across devices.', error:'Could not connect. Check the config and sync code.'}[syncStatus];
+  const statusCls = {off:'none', connecting:'none', connected:'ok', error:'short'}[syncStatus];
+  return `
+  <div class="panel">
+    <h2>Cloud sync</h2>
+    <p class="body-note">Paste your Firebase project config and pick a private sync code. Use the exact same config and code on every device. Each tap is merged into the cloud copy individually, so marking attendance on two devices will not erase either one. Keep your Firestore security rules locked down: the sync code is the only thing protecting this document.</p>
+    <span class="mini-stamp ${statusCls}" style="margin-bottom:0.8rem;display:inline-block;">${statusLabel}</span>
+    <div style="margin-top:0.6rem;">
+      <textarea id="fbConfigInput" aria-label="Firebase config JSON" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...", ...}' style="width:100%;min-height:90px;font-family:'IBM Plex Mono',monospace;font-size:0.75rem;padding:0.5rem;border:1px solid var(--rule);border-radius:4px;">${syncConfig ? esc(JSON.stringify(syncConfig.firebase)) : ''}</textarea>
+    </div>
+    <div style="margin-top:0.6rem;display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;">
+      <input type="text" id="syncCodeInput" aria-label="Private sync code" placeholder="private sync code" value="${syncConfig ? esc(syncConfig.code) : ''}" style="font-family:'IBM Plex Mono',monospace;font-size:0.8rem;padding:0.4rem 0.6rem;border:1px solid var(--rule);border-radius:4px;flex:1;min-width:160px;">
+      <button class="danger-btn" style="background:var(--sage-bg);color:var(--sage);border-color:var(--sage);margin-top:0;" onclick="connectSync(document.getElementById('fbConfigInput').value, document.getElementById('syncCodeInput').value)">Connect</button>
+      ${syncConfig ? `<button class="danger-btn" style="margin-top:0;" onclick="disconnectSync()">Disconnect</button>` : ''}
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Backup</h2>
+    <p class="body-note">Download everything (marks, subject names, semester dates, holidays) as a file, or load one back in. Importing merges into what you already have; where both have a mark for the same lecture, the file wins.</p>
+    <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;">
+      <button class="danger-btn" style="background:var(--sage-bg);color:var(--sage);border-color:var(--sage);margin-top:0;" onclick="exportData()">Download backup</button>
+      <label class="danger-btn file-btn" style="margin-top:0;">Import backup<input type="file" accept="application/json,.json" onchange="importData(this.files[0]); this.value='';"></label>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Holidays &amp; no-lecture days</h2>
+    <p class="body-note">One date per line (YYYY-MM-DD). The 75% projection skips these days.</p>
+    <textarea id="holidayInput" aria-label="Holiday dates" style="width:100%;min-height:90px;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;padding:0.5rem;border:1px solid var(--rule);border-radius:4px;" placeholder="2026-12-25&#10;2027-01-26" onchange="editHolidays(this.value)">${esc(state.holidays.join('\n'))}</textarea>
+  </div>
+  <div class="panel">
+    <h2>Subject names</h2>
+    ${subjRows}
+  </div>
+  <div class="panel">
+    <h2>Semester dates</h2>
+    ${semRows}
+    <p class="fine">Changing a date moves lectures between semesters in the percentages. Semester II marks recorded as Paper I are renamed to Paper II automatically.</p>
+  </div>
+  <div class="panel">
+    <h2>Reset</h2>
+    <p class="body-note">Clears every marked lecture. Subject names, semester dates and holidays are kept. Download a backup first if you might want them back.</p>
+    <button class="danger-btn" onclick="resetRecords()">Clear all attendance records</button>
+  </div>`;
+}
+
+function renameSubject(code, val){
+  val = (val||'').trim().slice(0,80) || DEFAULT_SUBJECTS[code] || code;
+  state.subjects[code] = val;
+  persistLocal();
+  remoteMerge({ subjects: { [code]: val } });
+  render();
+}
+function editSem(key, field, val){
+  const sem = state.semesters[key];
+  if(!sem) return;
+  if(field === 'label'){ val = (val||'').trim().slice(0,40) || sem.label; }
+  else if(!DATE_RE.test(val)){ render(); return; }
+  sem[field] = val;
+  persistLocal();
+  remoteMerge({ semesters: { [key]: { [field]: val } } });
+  migrateRecords();
+  render();
+}
+function editHolidays(text){
+  const dates = [...new Set((text||'').split(/[\s,;]+/).filter(d => DATE_RE.test(d)))].sort();
+  state.holidays = dates;
+  persistLocal();
+  remoteMerge({ holidays: dates });
+  render();
+}
+function resetRecords(){
+  if(confirm('This clears every present/absent/cancelled mark for the whole year. Continue?')){
+    state.records = {};
+    persistLocal();
+    if(db && syncConfig) remoteMerge({ records: fieldDelete() });
+    render();
+  }
+}
+
+/* ---------- backup ---------- */
+function exportData(){
+  const payload = { app:'fyba-attendance', version:2, exportedAt:new Date().toISOString(), ...state };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `attendance-backup-${fmt(new Date())}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=> URL.revokeObjectURL(a.href), 1000);
+}
+function importData(file){
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    let parsed;
+    try{ parsed = JSON.parse(reader.result); }
+    catch(e){ alert('That file is not valid JSON.'); return; }
+    const incoming = sanitizeState(parsed);
+    const marks = Object.values(incoming.records).reduce((n,d)=> n + Object.keys(d).length, 0);
+    if(!confirm(`Merge ${marks} marked lecture${marks===1?'':'s'} from this backup into your register?`)) return;
+    for(const d in incoming.records) state.records[d] = {...(state.records[d]||{}), ...incoming.records[d]};
+    Object.assign(state.subjects, incoming.subjects);
+    for(const k in incoming.semesters) state.semesters[k] = incoming.semesters[k];
+    state.holidays = [...new Set([...state.holidays, ...incoming.holidays])].sort();
+    for(const m of MAPS) Object.assign(state[m], incoming[m]);
+    persistLocal();
+    remoteMerge({ records: incoming.records, subjects: incoming.subjects, semesters: incoming.semesters, holidays: state.holidays, ...Object.fromEntries(MAPS.map(m => [m, incoming[m]])) });
+    migrateRecords();
+    render();
+  };
+  reader.readAsText(file);
+}
+
+/* ---------- navigation + boot ---------- */
+function shiftDate(n){ selectedDate = addDays(selectedDate, n); render(); }
+function goToday(){ selectedDate = fmt(new Date()); render(); }
+
+function render(){
+  renderStamp();
+  const c = document.getElementById('content');
+  if(activeTab==='today') c.innerHTML = renderToday();
+  else if(activeTab==='subjects') c.innerHTML = renderSubjects();
+  else if(activeTab==='overall') c.innerHTML = renderOverall();
+  else if(activeTab==='library') c.innerHTML = renderLibrary();
+  else if(activeTab==='syllabus') c.innerHTML = renderSyllabus();
+  else if(activeTab==='study') c.innerHTML = renderStudy();
+  else if(activeTab==='progress') c.innerHTML = renderProgress();
+  else if(activeTab==='credits') c.innerHTML = renderCredits() + renderEcLog(activeSemKey());
+  else if(activeTab==='history') c.innerHTML = renderHistory();
+  else if(activeTab==='settings') c.innerHTML = renderSettings();
+
+  if(activeTab==='today'){
+    const di = document.getElementById('dateInput');
+    if(di) di.addEventListener('change', e=>{ if(DATE_RE.test(e.target.value)){ selectedDate = e.target.value; render(); } });
+  }
+}
+
+document.getElementById('tabs').addEventListener('click', e=>{
+  const btn = e.target.closest('button');
+  if(!btn) return;
+  document.querySelectorAll('nav.tabs button').forEach(b=>{ b.classList.remove('active'); b.setAttribute('aria-selected','false'); });
+  btn.classList.add('active');
+  btn.setAttribute('aria-selected','true');
+  activeTab = btn.dataset.tab;
+  render();
+});
+
+// If the app stays open past midnight, move "today" forward.
+document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState !== 'visible') return;
+  const t = fmt(new Date());
+  if(t !== lastToday){
+    if(selectedDate === lastToday) selectedDate = t;
+    lastToday = t;
+    render();
+  }
+});
+
+loadState();
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>
