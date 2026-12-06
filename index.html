@@ -283,6 +283,7 @@ let saveTimer = null;
       for(const k of keys){ if(today < state.semesters[k].start) return k; }
     
     return keys[keys.length-1];
+  }
 
     function semFilter(key){
   const sm = state.semesters[key];
@@ -293,9 +294,9 @@ let saveTimer = null;
 function semPicker(){
   const cur = activeSemKey();
   const opts = Object.keys(state.semesters).map(k=>`<option value="${k}" ${k===cur?'selected':''}>${state.semesters[k].label}</option>`).join('');
-    return `<div style="display:flex;...">
+    return `<div style="display:flex;align-items:center;gap:0.5rem;font-family:'IBM Plex Mono',monospace;font-size:0.75rem;color:var(--ink-soft);">
     <span>Viewing</span><select onchange="setSemView(this.value)">${opts}</select>
-    ${semView==='auto' ? '<span ...>(current)</span>' : `<button class="danger-btn" ... onclick="setSemView('auto')">Back to current</button>`}
+    ${semView==='auto' ? '<span style="color:var(--ink-faint);">(current)</span>' : `<button class="danger-btn" style="margin:0;padding:0.25rem 0.6rem;" onclick="setSemView('auto')">Back to current</button>`}
   </div>`;
   
     
@@ -513,7 +514,7 @@ function recoveryDateCell(r){
 function recoveryLabel(r){
   if(r.status==='no-data') return '\u2014';
   if(r.status==='ok') return `<span class="mini-stamp ok">already 75%+</span>`;
- if(r.status==='beyond-sem') return `...${r.needed} needed — not before semester ends`;
+ if(r.status==='beyond-sem') return `<span class="mini-stamp short">${r.needed} needed \u2014 not before semester ends</span>`;
   return `<span class="mini-stamp short">${r.needed} more \u00b7 by ${prettyDate(r.date)}</span>`;
 }
 
@@ -646,7 +647,7 @@ function renderRecoveryPanel(){
   let overallLine;
   if(overallR.status==='no-data') overallLine = `No lectures marked yet.`;
   else if(overallR.status==='ok') overallLine = `<span class="mini-stamp ok">Already at 75% or above.</span>`;
- else if(overallR.status==='beyond-sem') overallLine = `...not reachable before ${state.semesters[semKey].label} ends (${prettyDate(overallR.semEnd)}).`;
+else if(overallR.status==='beyond-sem') overallLine = `<span class="mini-stamp short">Needs ${overallR.needed} more present lectures in a row \u2014 not reachable before ${state.semesters[semKey].label} ends (${prettyDate(overallR.semEnd)}).</span>`;
   else overallLine = `<span class="mini-stamp short">${overallR.needed} more lecture${overallR.needed===1?'':'s'} in a row, present, no absences \u2014 reaches 75% on ${prettyDate(overallR.date)}.</span>`;
 
   let subjRows = '';
