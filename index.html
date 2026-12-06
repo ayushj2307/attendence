@@ -290,10 +290,29 @@ const DEFAULT_SEMS = {
   sem2:{label:'Semester II', start:'2026-11-16', end:'2027-04-30'}
 };
 
+  // ---- Credits & assessment structure ----
+// Part keys: theory, sle (Student Learning Experience), mcq, att (attendance, filled in automatically).
+const ASSESSMENT = {
+  major: { credits:4, parts:[['theory','Theory exam',60],['sle','SLE',15],['mcq','MCQ test',20],['att','Attendance',5]] },
+  minor: { credits:2, parts:[['theory','Theory exam',30],['mcq','MCQ test',20]] },
+  one:   { credits:1, parts:[['sle','SLE (written)',20],['att','Attendance',5]] }
+};
+const COURSE_KIND = {
+  PSY1:'major', PSY2:'major', POL1:'major', POL2:'major', ENG:'major',
+  AEC:'minor', VAC:'minor', GE:'minor',
+  VOC:'one', IKS:'one'
+};
+const EC_TARGET_HOURS = 60;   // extracurricular volunteering hours
+const EC_CREDITS = 2;         // credits those hours are worth
+function kindOf(code){ return COURSE_KIND[code] || null; }
+function totalMarks(kind){ return ASSESSMENT[kind].parts.reduce((n,p)=>n+p[2],0); }
+// The 5 attendance marks scale with attendance %. Swap in your college's slab if it differs.
+function attendanceMarks(pct, max){ return pct===null ? null : Math.round(max * pct / 100 * 2) / 2; }
+  
 const CODE_RE = /^[A-Za-z0-9_]{1,12}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-let state = { subjects:{...DEFAULT_SUBJECTS}, semesters:JSON.parse(JSON.stringify(DEFAULT_SEMS)), records:{}, holidays:[] };
+let state = { subjects:{...DEFAULT_SUBJECTS}, semesters:JSON.parse(JSON.stringify(DEFAULT_SEMS)), records:{}, holidays:[], tasks:{} };
 let activeTab = 'today';
 let semView = 'auto';
 let historyLimit = 60;
@@ -328,7 +347,7 @@ function clone(o){ return JSON.parse(JSON.stringify(o)); }
 
 /* ---------- validation: anything loaded from storage, a backup file or the cloud passes through here ---------- */
 function sanitizeState(raw){
-  const out = { subjects:{...DEFAULT_SUBJECTS}, semesters:clone(DEFAULT_SEMS), records:{}, holidays:[] };
+  const out = { subjects:{...DEFAULT_SUBJECTS}, semesters:clone(DEFAULT_SEMS), records:{}, holidays:[], tasks:{} };
   if(!raw || typeof raw !== 'object') return out;
   if(raw.subjects && typeof raw.subjects === 'object'){
     for(const c in raw.subjects){
@@ -358,6 +377,9 @@ function sanitizeState(raw){
     }
   }
   if(Array.isArray(raw.holidays)) out.holidays = [...new Set(raw.holidays.filter(d => typeof d==='string' && DATE_RE.test(d)))].sort();
+    if(raw.tasks && typeof raw.tasks === 'object'){
+    for(const k in raw.tasks) if(/^[A-Za-z0-9_]{1,40}$/.test(k) && raw.tasks[k] === true) out.tasks[k] = true;
+  }
   return out;
 }
 
@@ -496,6 +518,9 @@ function applyRemoteState(data, isFirst){
     }
     const partial = {};
     if(Object.keys(up).length) partial.records = up;
+        const upTasks = {};
+    for(const k in state.tasks) if(!remote.tasks[k]){ upTasks[k] = true; remote.tasks[k] = true; }
+    if(Object.keys(upTasks).length) partial.tasks = upTasks;
     if(!Array.isArray(data.holidays) && state.holidays.length) { partial.holidays = state.holidays; remote.holidays = state.holidays; }
     if(Object.keys(partial).length) remoteMerge(partial);
   }
@@ -956,8 +981,9 @@ function importData(file){
     Object.assign(state.subjects, incoming.subjects);
     for(const k in incoming.semesters) state.semesters[k] = incoming.semesters[k];
     state.holidays = [...new Set([...state.holidays, ...incoming.holidays])].sort();
+        Object.assign(state.tasks, incoming.tasks);
     persistLocal();
-    remoteMerge({ records: incoming.records, subjects: incoming.subjects, semesters: incoming.semesters, holidays: state.holidays });
+    remoteMerge({ records: incoming.records, subjects: incoming.subjects, semesters: incoming.semesters, holidays: state.holidays, tasks: incoming.tasks });
     migrateRecords();
     render();
   };
