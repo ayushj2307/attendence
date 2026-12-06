@@ -236,6 +236,7 @@
   .ec-form input,.ec-form select,.ec-form textarea{font-family:'Inter',sans-serif;font-size:0.85rem;padding:0.4rem 0.5rem;border:1px solid var(--rule);border-radius:4px;background:#fff;width:100%;text-transform:none;color:var(--ink);}
   .add-btn{font-family:'IBM Plex Mono',monospace;font-size:0.75rem;background:var(--navy);color:#fff;border:1px solid var(--navy-deep);border-radius:4px;padding:0.5rem 1rem;cursor:pointer;height:34px;}
   .cover{width:38px;border-radius:2px;display:block;}
+  .cover-blank{display:block;width:38px;height:54px;border-radius:2px;background:var(--paper-dark);}
   .ec-form textarea{min-height:60px;grid-column:1/-1;}
   button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--navy);outline-offset:2px;}
 </style>
@@ -324,6 +325,9 @@ const GRADES = [[80,'O'],[70,'A'],[60,'B'],[50,'C'],[40,'D'],[0,'F']]; // placeh
 const ROTATION = {1:['PSY','GE'],2:['PSY','GE'],3:['ENG','AEC'],4:['ENG','AEC'],5:['POL','VAC'],6:['POL','VAC'],0:['VOC','IKS']};
 const BLOCK_HRS = {major:3, minor:1, one:1.5};
 const PHASE = {1:'First reading',2:'Second reading',3:'Third reading'};
+const BOOK_CATS = { curriculum:'Curriculum', self:'Self worked', reference:'Reference' };
+const LIST_CATS = ['self'];   // only these categories appear under Reading / To read and count toward the monthly book
+const BOOK_DUE_DAY = 23;      // monthly-book target day shown on the goal card
 const TIME_RE = /^\d{2}:\d{2}$/;
 function minutesOf(t){ const p = t.split(':'); return Number(p[0]) * 60 + Number(p[1]); }
 function kindOf(code){ return COURSE_KIND[code] || null; }
@@ -366,6 +370,26 @@ function addDays(dateStr, n){
 function clone(o){ return JSON.parse(JSON.stringify(o)); }
 
 /* ---------- validation: anything loaded from storage, a backup file or the cloud passes through here ---------- */
+// Question numbers like 1, 4.B or 1.A.i: letters, digits and single dots only.
+function normQ(v){ return String(v || '').replace(/[^A-Za-z0-9.]/g, '').replace(/\.{2,}/g, '.').replace(/^\./, '').replace(/\.$/, '').slice(0, 12); }
+function qKey(code, q){ return code + '_' + q.replace(/\./g, '_'); }
+function romanVal(s){ const m = {i:1, v:5, x:10, l:50, c:100}; let n = 0; for(let i = 0; i < s.length; i++){ const v = m[s[i]], nx = m[s[i + 1]] || 0; n += v < nx ? -v : v; } return n; }
+function cmpQ(a, b){
+  const A = a.split('.'), B = b.split('.');
+  for(let i = 0; i < Math.max(A.length, B.length); i++){
+    const x = A[i], y = B[i];
+    if(x === undefined) return -1;
+    if(y === undefined) return 1;
+    if(x === y) continue;
+    const nx = /^\d+$/.test(x), ny = /^\d+$/.test(y);
+    if(nx && ny) return Number(x) - Number(y);
+    if(nx !== ny) return nx ? -1 : 1;
+    if(/^[ivxlc]+$/.test(x) && /^[ivxlc]+$/.test(y)) return romanVal(x) - romanVal(y);
+    return x.localeCompare(y);
+  }
+  return 0;
+}
+
 function sanitizeState(raw){
   const out = { subjects:{...DEFAULT_SUBJECTS}, semesters:clone(DEFAULT_SEMS), records:{}, holidays:[], tasks:{}, ec:{}, books:{}, units:{}, pyq:{}, marks:{}, exams:{}, pattern:{} };
   if(!raw || typeof raw !== 'object') return out;
@@ -421,10 +445,11 @@ function sanitizeState(raw){
   if(raw.books && typeof raw.books === 'object') for(const k in raw.books){
     const b = raw.books[k];
     if(!KEY_RE.test(k) || !b || !S(b.title,1)) continue;
-    out.books[k] = { title:S(b.title,120), author:S(b.author,80), cat:b.cat==='self'?'self':'curriculum', genre:S(b.genre,40), subject:S(b.subject,40),
+    out.books[k] = { title:S(b.title,120), author:S(b.author,80), cat:['curriculum','self','reference'].includes(b.cat) ? b.cat : 'curriculum', genre:S(b.genre,40), subject:S(b.subject,40),
       cover:(typeof b.cover==='string' && b.cover.startsWith('data:image/jpeg;base64,') && b.cover.length<50000) ? b.cover : '',
       fmt:['pdf','bought','library'].includes(b.fmt) ? b.fmt : '', chunks:Math.round(num(b.chunks,100)), status:['toread','reading','done'].includes(b.status) ? b.status : 'toread',
-      deadline:DATE_RE.test(b.deadline) ? b.deadline : '', done:DATE_RE.test(b.done) ? b.done : '', added:DATE_RE.test(b.added) ? b.added : '' };
+      deadline:DATE_RE.test(b.deadline) ? b.deadline : '', done:DATE_RE.test(b.done) ? b.done : '', added:DATE_RE.test(b.added) ? b.added : '', started:DATE_RE.test(b.started) ? b.started : '',
+      year:/^\d{4}$/.test(String(b.year)) ? String(b.year) : (DATE_RE.test(b.done) ? b.done.slice(0,4) : '') };
   }
   if(raw.units && typeof raw.units === 'object') for(const k in raw.units){
     const u = raw.units[k];
@@ -434,9 +459,9 @@ function sanitizeState(raw){
   if(raw.pyq && typeof raw.pyq === 'object') for(const k in raw.pyq){
     const q = raw.pyq[k];
     if(!KEY_RE.test(k) || !q || !CODE_RE.test(q.sem) || !CODE_RE.test(q.code)) continue;
-    const qn = S(q.q,6).replace(/[^A-Za-z0-9]/g,'');
+    const qn = normQ(q.q);
     if(!S(q.text,1) && !qn) continue;
-    out.pyq[k] = { sem:q.sem, code:LEGACY[q.code] || q.code, text:S(q.text,400), q:qn, year:YEAR_RE.test(q.year) ? q.year : '', marks:num(q.marks,100), un:Math.round(num(q.un,30)) };
+    out.pyq[k] = { sem:q.sem, code:LEGACY[q.code] || q.code, text:S(q.text,400), q:qn, year:YEAR_RE.test(q.year) ? q.year : '', marks:num(q.marks,100), un:Math.round(num(q.un,30)), doneOn:DATE_RE.test(q.doneOn) ? q.doneOn : '' };
   }
   if(raw.marks && typeof raw.marks === 'object') for(const k in raw.marks){
     const n = Number(raw.marks[k]);
@@ -444,7 +469,7 @@ function sanitizeState(raw){
   }
   if(raw.exams && typeof raw.exams === 'object') for(const k in raw.exams) if(KEY_RE.test(k) && DATE_RE.test(raw.exams[k])) out.exams[k] = raw.exams[k];
   if(raw.pattern && typeof raw.pattern === 'object') for(const k in raw.pattern){
-    const p = raw.pattern[k], qn = p ? S(p.q,6).replace(/[^A-Za-z0-9]/g,'') : '';
+    const p = raw.pattern[k], qn = p ? normQ(p.q) : '';
     if(KEY_RE.test(k) && p && qn && CODE_RE.test(p.code)) out.pattern[k] = { code:p.code, q:qn, marks:num(p.marks,100), un:Math.round(num(p.un,30)) };
   }
   return out;
@@ -1039,8 +1064,16 @@ function val(id){ return document.getElementById(id).value.trim(); }
 function dk(d){ return d.replace(/-/g, ''); }
 function ck(key, label){ return `<label class="task-row"><input type="checkbox" ${state.tasks[key] ? 'checked' : ''} onchange="toggleTask('${key}')"><span>${label}</span></label>`; }
 function weekday(d){ return new Date(d + 'T00:00:00').getDay(); }
-function hsh(s){ let h = 0; for(let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }
-function shuffled(arr, seed){ return arr.slice().sort((a, b) => hsh(a + seed) - hsh(b + seed)); }
+function hsh(s){ let h = 2166136261; for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+// Seeded random numbers (mulberry32), so the same seed always gives the same shuffle.
+function rng(seed){ let a = hsh(String(seed)); return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function shuffled(arr, seed){ const r = rng(seed), a = arr.slice(); for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(r() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function togglePyq(q){
+  const on = !state.tasks[q + '_w'];
+  putKey('pyq', q, { ...state.pyq[q], doneOn: on ? fmt(new Date()) : '' });
+  toggleTask(q + '_w');
+}
+function ckq(q, label){ return `<label class="task-row"><input type="checkbox" ${state.tasks[q + '_w'] ? 'checked' : ''} onchange="togglePyq('${q}')"><span>${label}</span></label>`; }
 const xBtn = (fn, label) => `<button class="danger-btn" style="margin:0;padding:0.2rem 0.55rem;" aria-label="${label}" onclick="${fn}">&times;</button>`;
 let shuf = 0;
 function reshuffle(){ shuf++; render(); }
@@ -1103,9 +1136,18 @@ function coverFrom(file){
     r.readAsDataURL(file);
   });
 }
+function oneMonthFrom(ds){
+  const p = ds.split('-').map(Number), last = new Date(p[0], p[1] + 1, 0).getDate();
+  return fmt(new Date(p[0], p[1], Math.min(p[2], last)));
+}
+function ddmmm(d){ return DATE_RE.test(d || '') ? d.slice(8) + '-' + MONTHS[Number(d.slice(5, 7)) - 1] : ''; }
+function bookThumb(b){ return b.cover ? `<img class="cover" src="${b.cover}" alt="">` : '<span class="cover-blank"></span>'; }
+
 async function addBook(){
   const title = val('bkTitle');
   if(!title){ alert('Enter the title.'); return; }
+  const status = document.getElementById('bkStatus').value, year = val('bkYear');
+  if(status === 'done' && !/^\d{4}$/.test(year)){ alert('Enter the four-digit year you finished it, for example 2024.'); return; }
   const id = newId('b'), f = document.getElementById('bkFile').files[0], fm = document.getElementById('bkFmt').value;
   const cover = await coverFrom(document.getElementById('bkCover').files[0]);
   let fmt2 = fm, chunks = 0;
@@ -1119,13 +1161,30 @@ async function addBook(){
       }
     }
   }
-  putKey('books', id, { title:title.slice(0,120), author:val('bkAuthor').slice(0,80), cat:document.getElementById('bkCat').value, genre:val('bkGenre').slice(0,40), subject:val('bkSubj').slice(0,40), cover, fmt:fmt2, chunks, status:'toread', deadline:DATE_RE.test(val('bkDue')) ? val('bkDue') : '', done:'', added:fmt(new Date()) });
+  const today = fmt(new Date()), due = DATE_RE.test(val('bkDue')) ? val('bkDue') : '';
+  putKey('books', id, { title:title.slice(0,120), author:val('bkAuthor').slice(0,80), cat:document.getElementById('bkCat').value, genre:val('bkGenre').slice(0,40), subject:val('bkSubj').slice(0,40), cover, fmt:fmt2, chunks,
+    status, started: status === 'reading' ? today : '',
+    deadline: status === 'reading' ? (due || oneMonthFrom(today)) : (status === 'toread' ? due : ''),
+    done:'', year: status === 'done' ? year : '', added:today });
   render();
 }
 function setBook(id, patch){ putKey('books', id, { ...state.books[id], ...patch }); render(); }
+// A book moved to Reading gets one month from that day (a deadline you set yourself is kept if it is still ahead).
 function startBook(id){
-  const t = new Date(), today = fmt(t), end = fmt(new Date(t.getFullYear(), t.getMonth() + 1, 0)), b = state.books[id];
-  setBook(id, { status:'reading', deadline:(b.deadline && b.deadline >= today) ? b.deadline : end });
+  const t = fmt(new Date()), b = state.books[id];
+  setBook(id, { status:'reading', started:t, done:'', year:'', deadline:(b.deadline && b.deadline >= t) ? b.deadline : oneMonthFrom(t) });
+}
+function moveBook(id, st){
+  const t = fmt(new Date());
+  if(st === 'reading') startBook(id);
+  else if(st === 'done') setBook(id, { status:'done', done:t, year:t.slice(0,4), deadline:'' });
+  else setBook(id, { status:'toread', done:'', year:'', started:'', deadline:'' });
+}
+function setBookYear(id){
+  const b = state.books[id], v = prompt('Year you finished this book (for example 2024):', b.year || String(new Date().getFullYear()));
+  if(v === null) return;
+  if(!/^\d{4}$/.test(v.trim())){ alert('Enter a four-digit year.'); return; }
+  setBook(id, { year:v.trim(), done:(b.done && b.done.slice(0,4) === v.trim()) ? b.done : '' });
 }
 function deleteBook(id){
   if(!confirm('Delete this book?')) return;
@@ -1137,37 +1196,55 @@ function deleteBook(id){
 }
 function renderLibrary(){
   const today = fmt(new Date()), ym = today.slice(0,7), ids = Object.keys(state.books), B = i => state.books[i];
-  const doneNow = ids.filter(i => B(i).status === 'done' && B(i).done.startsWith(ym)).length;
-  const reading = ids.filter(i => B(i).status === 'reading');
-  const five = shuffled(ids.filter(i => B(i).status === 'toread'), ym).slice(0, 5);
-  const line = i => { const b = B(i), late = b.deadline && b.deadline < today; return `<div class="task-row"><span>${esc(b.title)} <span class="fine">${esc(b.author)}</span></span><span class="mini-stamp ${late ? 'short' : 'none'}">${b.deadline ? esc(b.deadline) : 'no deadline'}</span></div>`; };
-  const pick = five.map((i, x) => `<div class="task-row"><span>${x === 0 ? '<b>Suggested: </b>' : ''}${esc(B(i).title)} <span class="fine">${esc(B(i).author)}${B(i).cat === 'curriculum' ? ' &middot; curriculum' : ''}</span></span><button class="hist-chip" onclick="startBook('${i}')">Start reading</button></div>`).join('');
-  const sorted = ids.sort((a, b) => (B(b).added || '').localeCompare(B(a).added || '') || B(a).title.localeCompare(B(b).title));
-  let rows = '', yr = null;
+  const count = st => ids.filter(i => B(i).status === st).length;
+  const listed = ids.filter(i => LIST_CATS.includes(B(i).cat));
+  const target = ym + '-' + String(BOOK_DUE_DAY).padStart(2, '0');
+  const doneNow = listed.filter(i => B(i).status === 'done' && B(i).done.startsWith(ym)).length;
+  const reading = listed.filter(i => B(i).status === 'reading');
+  const five = shuffled(listed.filter(i => B(i).status === 'toread'), ym).slice(0, 5);
+  const bookLine = (i, right, lead) => `<div class="task-row" style="align-items:center;"><span style="display:flex;align-items:center;gap:0.7rem;">${bookThumb(B(i))}<span>${lead || ''}${esc(B(i).title)}<br><span class="fine" style="margin:0;">${esc(B(i).author)}</span></span></span>${right}</div>`;
+  const line = i => { const b = B(i), late = b.deadline && b.deadline < today; return bookLine(i, `<span class="mini-stamp ${late ? 'short' : 'none'}">${b.deadline ? 'Due ' + ddmmm(b.deadline) : 'no deadline'}</span>`); };
+  const pick = five.map((i, x) => bookLine(i, `<button class="hist-chip" onclick="startBook('${i}')">Start reading</button>`, x === 0 ? '<b>Suggested: </b>' : '')).join('');
+  const groupOf = i => { const b = B(i); return b.status === 'reading' ? ['0', 'Reading'] : b.status === 'toread' ? ['1', 'To read'] : ['2' + String(9999 - Number(b.year || 0)).padStart(4, '0'), b.year ? 'Read in ' + b.year : 'Read, year not known']; };
+  const sorted = ids.slice().sort((a, b) => groupOf(a)[0].localeCompare(groupOf(b)[0]) || (B(b).done || B(b).added || '').localeCompare(B(a).done || B(a).added || '') || B(a).title.localeCompare(B(b).title));
+  let rows = '', grp = null;
   for(const i of sorted){
-    const b = B(i), y = b.added ? b.added.slice(0,4) : 'Earlier';
-    if(y !== yr){ rows += `<tr><td colspan="9" class="d-head" style="padding-top:0.9rem;font-family:'IBM Plex Mono',monospace;font-size:0.75rem;font-weight:600;">${esc(y)}</td></tr>`; yr = y; }
+    const b = B(i), g = groupOf(i)[1];
+    if(g !== grp){ rows += `<tr><td colspan="9" class="d-head" style="padding-top:0.9rem;font-family:'IBM Plex Mono',monospace;font-size:0.75rem;font-weight:600;">${esc(g)}</td></tr>`; grp = g; }
     const fm = b.fmt === 'pdf' ? `<button class="hist-chip" onclick="openPdf('${i}')">Open PDF</button>` + (b.chunks ? '<span class="fine"> synced</span>' : (db && syncConfig ? `<button class="hist-chip" onclick="syncPdf('${i}')">Sync PDF</button>` : '')) : (b.fmt === 'bought' ? 'Bought' : b.fmt === 'library' ? 'Library' : '');
-    rows += `<tr><td>${b.cover ? `<img class="cover" src="${b.cover}" alt="">` : ''}</td><td>${esc(b.title)}</td><td>${esc(b.author)}</td><td>${b.cat === 'self' ? 'Self' : 'Curriculum'}</td><td>${esc(b.genre)}</td><td>${esc(b.subject)}</td><td>${fm}</td>
-    <td>${['toread','reading','done'].map(st => `<button class="hist-chip ${b.status === st ? 'p' : ''}" onclick="setBook('${i}',{status:'${st}',done:'${st === 'done' ? today : ''}'})">${st === 'toread' ? 'To read' : st === 'reading' ? 'Reading' : 'Done'}</button>`).join('')}</td><td>${xBtn(`deleteBook('${i}')`, 'Delete book')}</td></tr>`;
+    const info = b.status === 'reading' ? `Started ${ddmmm(b.started || b.added) || '-'} &middot; due ${ddmmm(b.deadline) || '-'}`
+      : b.status === 'done' ? `Finished ${b.done ? ddmmm(b.done) + ' ' : ''}${esc(b.year || '?')} <button class="hist-chip" onclick="setBookYear('${i}')">Change year</button>`
+      : (b.deadline ? 'Due ' + ddmmm(b.deadline) : '');
+    rows += `<tr><td>${bookThumb(b)}</td><td>${esc(b.title)}</td><td>${esc(b.author)}</td><td>${esc(BOOK_CATS[b.cat] || '')}</td><td>${esc(b.genre)}</td><td>${esc(b.subject)}</td><td>${fm}</td>
+    <td>${['toread','reading','done'].map(st => `<button class="hist-chip ${b.status === st ? 'p' : ''}" onclick="moveBook('${i}','${st}')">${st === 'toread' ? 'To read' : st === 'reading' ? 'Reading' : 'Read'}</button>`).join('')}<div class="fine" style="margin:0.3rem 0 0;">${info}</div></td><td>${xBtn(`deleteBook('${i}')`, 'Delete book')}</td></tr>`;
   }
   const h3 = t => `<h3 style="font-size:0.85rem;margin:0.8rem 0 0.3rem;">${t}</h3>`;
+  const catOpts = Object.keys(BOOK_CATS).map(k => `<option value="${k}">${BOOK_CATS[k]}</option>`).join('');
   return `<div class="panel"><h2><span>Reading goal</span></h2>
-    <div class="overall-grid"><div class="metric"><div class="n">${doneNow} / 1</div><div class="l">Finished this month</div></div></div>
-    ${!reading.length && five.length ? '<div class="hol-banner">You are not reading anything. Pick one of the five below to start this month\'s book.</div>' : ''}
+    <div class="overall-grid"><div class="metric"><div class="n">${doneNow} / 1</div><div class="l">Finished this month &middot; aim for ${ddmmm(target)}</div></div></div>
+    ${doneNow === 0 && today > target ? `<div class="hol-banner">The ${ddmmm(target)} target has passed and no book is finished this month.</div>` : ''}
+    ${!reading.length && five.length ? '<div class="hol-banner">You are not reading anything. Pick one of the five below to start this month book.</div>' : ''}
     ${h3('Reading now')}${reading.map(line).join('') || '<div class="empty-note">Nothing here.</div>'}
-    ${h3('To read (five unread books)')}${pick || '<div class="empty-note">No unread books. Add some below.</div>'}</div>
+    ${h3('To read (five unread books)')}${pick || '<div class="empty-note">No unread books. Add some below.</div>'}
+    <p class="fine">Only self-worked books appear here. Curriculum and reference books stay in the library below. A book you start gets a deadline one month from that day.</p></div>
   <div class="panel"><h2><span>Library</span></h2>
     <div class="ec-form">
       <label>Title<input type="text" id="bkTitle" maxlength="120"></label><label>Author<input type="text" id="bkAuthor" maxlength="80"></label>
-      <label>Category<select id="bkCat"><option value="curriculum">Curriculum</option><option value="self">Self worked</option></select></label>
+      <label>Category<select id="bkCat">${catOpts}</select></label>
       <label>Genre<input type="text" id="bkGenre" maxlength="40"></label><label>Subject<input type="text" id="bkSubj" maxlength="40"></label>
       <label>Format<select id="bkFmt"><option value="bought">Bought</option><option value="pdf">PDF</option><option value="library">Library</option></select></label>
       <label>PDF file<input type="file" id="bkFile" accept="application/pdf"></label><label>Cover image<input type="file" id="bkCover" accept="image/*"></label>
-      <label>Deadline<input type="date" id="bkDue"></label><button class="add-btn" onclick="addBook()">Add book</button></div>
+      <label>Status<select id="bkStatus"><option value="toread">To read</option><option value="reading">Reading</option><option value="done">Read</option></select></label>
+      <label>Year finished (if read)<input type="number" id="bkYear" min="1900" max="2100" placeholder="${new Date().getFullYear()}"></label>
+      <label>Deadline (optional)<input type="date" id="bkDue"></label><button class="add-btn" onclick="addBook()">Add book</button></div>
+    <div class="overall-grid" style="margin-top:1rem;">
+      <div class="metric"><div class="n">${count('toread')}</div><div class="l">To read</div></div>
+      <div class="metric"><div class="n">${count('reading')}</div><div class="l">Reading</div></div>
+      <div class="metric"><div class="n">${count('done')}</div><div class="l">Read</div></div>
+      <div class="metric"><div class="n">${ids.length}</div><div class="l">Total</div></div></div>
     <div class="table-scroll"><table class="ledger"><thead><tr><th></th><th>Title</th><th>Author</th><th>Category</th><th>Genre</th><th>Subject</th><th>Format</th><th>Status</th><th></th></tr></thead>
     <tbody>${rows || '<tr><td colspan="9" class="empty-note">No books yet.</td></tr>'}</tbody></table></div>
-    <p class="fine">Books are grouped by the year you added them. PDFs up to 20 MB sync across devices when cloud sync is on, and download to a device the first time you open them there.</p></div>`;
+    <p class="fine">Books are shelved by the year you finished them. Reading and unread books sit above the years. PDFs up to 20 MB sync across devices when cloud sync is on, and download to a device the first time you open them there.</p></div>`;
 }
 
 /* ---------- Syllabus + planner ---------- */
@@ -1223,17 +1300,20 @@ function normYear(v){
   return MONTHS.includes(mon) ? mon + '-' + m[2] : '';
 }
 function addPattern(){
-  const q = val('ptQ').replace(/[^A-Za-z0-9]/g, '').slice(0,6), marks = parseFloat(val('ptMarks')), un = parseInt(val('ptUnit'));
-  if(!q){ alert('Enter the question number.'); return; }
-  putKey('pattern', synCode + '_' + q, { code:synCode, q, marks:isFinite(marks) ? Math.min(100, Math.max(0, marks)) : 0, un:un > 0 ? Math.min(30, un) : 0 });
+  const q = normQ(val('ptQ')), marks = parseFloat(val('ptMarks')), un = parseInt(val('ptUnit'));
+  if(!q){ alert('Enter the question number, for example 1 or 1.A.i.'); return; }
+  putKey('pattern', qKey(synCode, q), { code:synCode, q, marks:isFinite(marks) ? Math.min(100, Math.max(0, marks)) : 0, un:un > 0 ? Math.min(30, un) : 0 });
   render();
 }
 function addPyq(){
-  const q = val('pyQ').replace(/[^A-Za-z0-9]/g, '').slice(0,6), text = val('pyText'), yr = normYear(val('pyYear'));
+  const q = normQ(val('pyQ')), text = val('pyText'), yr = normYear(val('pyYear'));
   if(!q && !text){ alert('Enter the question number or the question.'); return; }
   if(val('pyYear') && !yr){ alert('Write the year like Apr-25.'); return; }
-  const pat = state.pattern[synCode + '_' + q] || {}, marks = parseFloat(val('pyMarks')), un = parseInt(val('pyUnit'));
-  putKey('pyq', newId('q'), { sem:activeSemKey(), code:synCode, text:text.slice(0,400), q, year:yr, marks:isFinite(marks) ? Math.min(100, Math.max(0, marks)) : (pat.marks || 0), un:un > 0 ? Math.min(30, un) : (pat.un || 0) });
+  const pk = q ? qKey(synCode, q) : '', pat = (pk && state.pattern[pk]) || {}, marks = parseFloat(val('pyMarks')), un = parseInt(val('pyUnit'));
+  const m = isFinite(marks) ? Math.min(100, Math.max(0, marks)) : (pat.marks || 0), u = un > 0 ? Math.min(30, un) : (pat.un || 0);
+  putKey('pyq', newId('q'), { sem:activeSemKey(), code:synCode, text:text.slice(0,400), q, year:yr, marks:m, un:u, doneOn:'' });
+  // No pattern for this question number yet: the question itself becomes the pattern. An unfinished pattern gets its gaps filled.
+  if(pk && (!state.pattern[pk] || (!pat.marks && m) || (!pat.un && u))) putKey('pattern', pk, { code:synCode, q, marks:pat.marks || m, un:pat.un || u });
   render();
 }
 function pyqLabel(p){ return `<b>${p.q ? 'Q' + esc(p.q) : ''}</b> <span class="fine">${esc(p.year)}${p.marks ? ' &middot; ' + p.marks + ' marks' : ''}${p.un ? ' &middot; Unit ' + p.un : ''}</span> ${esc(p.text)}`; }
@@ -1251,11 +1331,11 @@ function renderSyllabus(){
   const rows = unitsFor(sk, synCode).map(u => `<tr><td>${state.units[u].n}. ${esc(state.units[u].name)}${subsOf(u).map(x => `<div class="fine" style="margin:0;">&middot; ${esc(x)}</div>`).join('')}</td>` +
     [1,2,3].map(p => `<td>${ck(u + '_' + p, '')}<div class="fine" style="margin:0;">${rg(u, p)}</div></td>`).join('') + `<td>${xBtn(`delKeyR('units','${u}')`, 'Delete unit')}</td></tr>`).join('');
   const exams = codes.map(c => { const w = examWindow(sk, c); return `<label>${esc(c)}<input type="date" value="${state.exams[sk + '_' + c] || ''}" onchange="setExam('${c}', this.value)"><span style="text-transform:none;letter-spacing:0;">${w ? 'Window ' + w[0].slice(5) + ' to ' + w[2].slice(5) : ' '}</span></label>`; }).join('');
-  const pats = Object.keys(state.pattern).filter(k => state.pattern[k].code === synCode).sort().map(k => { const p = state.pattern[k]; return `<span class="hist-chip">Q${esc(p.q)}: ${p.marks}m${p.un ? ', U' + p.un : ''} ${xBtn(`delKeyR('pattern','${k}')`, 'Delete pattern')}</span>`; }).join('');
+  const pats = Object.keys(state.pattern).filter(k => state.pattern[k].code === synCode).sort((a, b) => cmpQ(state.pattern[a].q, state.pattern[b].q)).map(k => { const p = state.pattern[k]; return `<span class="hist-chip">Q${esc(p.q)}: ${p.marks}m${p.un ? ', U' + p.un : ''} ${xBtn(`delKeyR('pattern','${k}')`, 'Delete pattern')}</span>`; }).join('');
   const qs = Object.keys(state.pyq).filter(q => state.pyq[q].sem === sk && state.pyq[q].code === synCode);
   const yearOf = p => p.year ? '20' + p.year.slice(4) : 'Undated';
   const groups = {}; qs.forEach(q => (groups[yearOf(state.pyq[q])] = groups[yearOf(state.pyq[q])] || []).push(q));
-  const pyHtml = Object.keys(groups).sort().reverse().map(y => `<h3 style="font-size:0.85rem;margin:0.8rem 0 0.2rem;">${esc(y)}</h3>` + groups[y].sort((a, b) => state.pyq[a].q.localeCompare(state.pyq[b].q, undefined, { numeric:true })).map(q => `<div class="task-row">${ck(q + '_w', pyqLabel(state.pyq[q]))}${xBtn(`delKeyR('pyq','${q}')`, 'Delete question')}</div>`).join('')).join('');
+  const pyHtml = Object.keys(groups).sort().reverse().map(y => `<h3 style="font-size:0.85rem;margin:0.8rem 0 0.2rem;">${esc(y)}</h3>` + groups[y].sort((a, b) => cmpQ(state.pyq[a].q, state.pyq[b].q)).map(q => `<div class="task-row">${ckq(q, pyqLabel(state.pyq[q]))}${xBtn(`delKeyR('pyq','${q}')`, 'Delete question')}</div>`).join('')).join('');
   return `<div class="panel"><h2><span>Exam dates &middot; ${esc(state.semesters[sk].label)}</span>${semPicker()}</h2>
     <div class="ec-form">${exams}</div>
     <div class="overall-grid"><div class="metric"><div class="n">${hasExam ? end.slice(5) : 'None'}</div><div class="l">${hasExam ? 'Finish regular study by' : 'Set exam dates to get a deadline'}</div></div><div class="metric"><div class="n">${remaining(sk)}</div><div class="l">Readings left to tick</div></div></div>
@@ -1266,18 +1346,22 @@ function renderSyllabus(){
     <tbody>${rows || '<tr><td colspan="5" class="empty-note">Add the units of this subject. Dates appear once you do.</td></tr>'}</tbody></table></div>
     <p class="fine">A unit with more sub-units gets more days. Sub-units are optional and count as one if left empty.</p></div>
   <div class="panel"><h2><span>Past year questions &middot; ${esc(synCode || '')}</span></h2>
-    <p class="body-note">Paper pattern: tell me each question number's marks and unit once, and any question you add with only a number and year fills them in.</p>
-    <div class="ec-form"><label>Q no<input type="text" id="ptQ" maxlength="6"></label><label>Marks<input type="number" id="ptMarks" min="0" max="100"></label><label>Unit no<input type="number" id="ptUnit" min="0" max="30"></label><button class="add-btn" onclick="addPattern()">Save pattern</button></div>
+    <p class="body-note">Paper pattern: write a question number as 1, 1.A or 1.A.i (part i of sub-question A of question 1). Adding a question with a number that is not in the pattern yet adds it to the pattern, using the marks and unit you typed. You can also save a pattern line by itself.</p>
+    <div class="ec-form"><label>Q no<input type="text" id="ptQ" maxlength="12" placeholder="1.A.i"></label><label>Marks<input type="number" id="ptMarks" min="0" max="100"></label><label>Unit no<input type="number" id="ptUnit" min="0" max="30"></label><button class="add-btn" onclick="addPattern()">Save pattern</button></div>
     <div style="margin-bottom:1rem;">${pats}</div>
-    <div class="ec-form"><label>Q no<input type="text" id="pyQ" maxlength="6"></label><label>Year (MMM-YY)<input type="text" id="pyYear" placeholder="Apr-25" maxlength="6"></label><label>Marks<input type="number" id="pyMarks" min="0" max="100"></label><label>Unit no<input type="number" id="pyUnit" min="0" max="30"></label>
+    <div class="ec-form"><label>Q no<input type="text" id="pyQ" maxlength="12" placeholder="1.A.i"></label><label>Year (MMM-YY)<input type="text" id="pyYear" placeholder="Apr-25" maxlength="6"></label><label>Marks<input type="number" id="pyMarks" min="0" max="100"></label><label>Unit no<input type="number" id="pyUnit" min="0" max="30"></label>
     <label style="grid-column:1/-1;">Question<textarea id="pyText" maxlength="400"></textarea></label><button class="add-btn" onclick="addPyq()">Add question</button></div>
     ${pyHtml || '<div class="empty-note">No questions yet.</div>'}</div>`;
 }
+// One question per subject per day. Shuffle steps to the next question in a fixed order for the day, so every press gives a different one.
 function pyqPick(sk, code, uids, d){
   const un = uids.map(u => state.units[u].n);
-  const open = Object.keys(state.pyq).filter(q => state.pyq[q].sem === sk && state.pyq[q].code === code && !state.tasks[q + '_w']);
-  const seed = d + code + shuf;
-  return shuffled(open.filter(q => un.includes(state.pyq[q].un)), seed).concat(shuffled(open.filter(q => !state.pyq[q].un), seed)).slice(0, 2);
+  const mine = Object.keys(state.pyq).filter(q => state.pyq[q].sem === sk && state.pyq[q].code === code);
+  const doneToday = mine.filter(q => state.pyq[q].doneOn === d);
+  if(doneToday.length) return { picks:doneToday.slice(0, 1), pool:0 };
+  const open = mine.filter(q => !state.tasks[q + '_w']), seed = d + code;
+  const order = shuffled(open.filter(q => un.includes(state.pyq[q].un)), seed).concat(shuffled(open.filter(q => !state.pyq[q].un), seed));
+  return { picks:order.length ? [order[shuf % order.length]] : [], pool:order.length };
 }
 function renderStudy(){
   const today = fmt(new Date()), sk = semKeyForDate(today);
@@ -1285,10 +1369,10 @@ function renderStudy(){
   const cards = codesOn(today).map(code => {
     const p = planFor(sk, code)[today], none = !unitsFor(sk, code).length;
     if(!p && !none) return '';
-    const qs = p ? pyqPick(sk, code, p.uids, today) : [];
+    const pq = p ? pyqPick(sk, code, p.uids, today) : { picks:[], pool:0 };
     return `<div class="hist-day"><div class="d-head">${esc(subjName(code))} &middot; ${BLOCK_HRS[kindOf(code)]} hr</div>` +
       (p ? ck('s' + dk(today) + code, planLabel(p)) : '<div class="empty-note">Add units for this subject in the Syllabus tab.</div>') +
-      qs.map(q => ck(q + '_w', 'PYQ: ' + pyqLabel(state.pyq[q]))).join('') + '</div>';
+      pq.picks.map(q => ckq(q, 'PYQ: ' + pyqLabel(state.pyq[q]))).join('') + (pq.pool > 1 ? `<div class="fine" style="margin:0 0 0.3rem;">${pq.pool} questions available for this subject. Shuffle steps to the next one.</div>` : '') + '</div>';
   }).join('');
   const up = [1,2,3,4,5,6].map(n => addDays(today, n)).map(d => { const k = semKeyForDate(d); return `<tr><td>${esc(d)}</td><td>${codesOn(d).map(c => { const p = planFor(k, c)[d]; return p ? esc(c) + ': ' + p.uids.map(u => esc(state.units[u].name)).join(', ') + (p.win ? ' (window)' : '') : ''; }).filter(Boolean).join(' | ') || '-'}</td></tr>`; }).join('');
   const ex = codesForSem(sk).filter(c => state.exams[sk + '_' + c]).sort((a, b) => state.exams[sk + '_' + a].localeCompare(state.exams[sk + '_' + b])).map(c => { const e = state.exams[sk + '_' + c]; return `<span class="hist-chip">${esc(c)} ${esc(e.slice(5))} (${Math.round((new Date(e + 'T00:00:00') - new Date(today + 'T00:00:00')) / 86400000)} days)</span>`; }).join('');
