@@ -471,14 +471,13 @@ function overallPct(stats){
 // timetable. code=null projects across every subject combined (overall).
 function projectRecovery(code, semKey){
   semKey = semKey || activeSemKey();
-   const sem = state.semesters[semKey];
+  const sem = state.semesters[semKey];
   const stats = computeStats(semFilter(semKey));
   let present=0, held=0;
   if(code){
-    const s = stats[code];;
+    const s = stats[code];
     present = s.present; held = s.present + s.absent;
   }else{
-  
     for(const c in stats){ present += stats[c].present; held += stats[c].present + stats[c].absent; }
   }
   if(held===0) return {status:'no-data'};
@@ -486,9 +485,8 @@ function projectRecovery(code, semKey){
 
   // (present+x)/(held+x) >= 0.75  =>  x >= 3*held - 4*present
   const needed = Math.max(0, Math.ceil(3*held - 4*present));
-
-  
   if(needed === 0) return {status:'ok', held, present};
+
   // Walk forward through the timetable, but only inside this semester's window.
   const tomorrow = addDays(fmt(new Date()), 1);
   let cursor = tomorrow > sem.start ? tomorrow : sem.start;
@@ -499,30 +497,8 @@ function projectRecovery(code, semKey){
     if(count >= needed) return {status:'projected', needed, date:cursor};
     cursor = addDays(cursor, 1);
   }
-   return {status:'beyond-sem', needed, semEnd: sem.end};
-
-  const maxDays = 1095; // safety cap: don't scan forward more than ~3 years
-  const startDate = fmt(new Date());
-  let cursor = addDays(startDate, 1); // always begin with tomorrow
-  let count = 0, days = 0;
-
-  while(days < maxDays){
-    const periods = TIMETABLE[dayName(cursor)] || [];
-    const hits = code ? periods.filter(([c])=>c===code).length : periods.length;
-
-    count += hits;
-
-    if(count >= needed){
-      return {status:'projected', needed, date:cursor};
-    }
-
-    cursor = addDays(cursor, 1);
-    days++;
-  }
-
-  return {status:'unreachable', needed};
+  return {status:'beyond-sem', needed, semEnd: sem.end};
 }
-
 function recoveryLectureCell(r){
   if(r.status==='no-data') return '\u2014';
   if(r.status==='ok') return `<span class="mini-stamp ok">0 \u00b7 already 75%+</span>`;
