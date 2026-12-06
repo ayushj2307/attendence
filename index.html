@@ -273,7 +273,32 @@ let activeTab = 'today';
 let todayDate = new Date();
 let selectedDate = fmt(todayDate);
 let saveTimer = null;
+  let semView = 'auto';
 
+  function activeSemKey(){
+     if(semView!=='auto' && state.semesters[semView]) return semView;
+    const today = fmt(new Date());
+    const keys = Object.keys(state.semesters).sort((a,b)=> state.semesters[a].start < state.semesters[b].start ? -1 : 1);
+      for(const k of keys){ const sm = state.semesters[k]; if(today>=sm.start && today<=sm.end) return k; }
+      for(const k of keys){ if(today < state.semesters[k].start) return k; }
+    
+    return keys[keys.length-1];
+
+    function semFilter(key){
+  const sm = state.semesters[key];
+  return d => d>=sm.start && d<=sm.end;
+}
+    function activeStats(){ return computeStats(semFilter(activeSemKey())); }
+    function setSemView(v){ semView = v; render(); }
+function semPicker(){
+  const cur = activeSemKey();
+  const opts = Object.keys(state.semesters).map(k=>`<option value="${k}" ${k===cur?'selected':''}>${state.semesters[k].label}</option>`).join('');
+    return `<div style="display:flex;...">
+    <span>Viewing</span><select onchange="setSemView(this.value)">${opts}</select>
+    ${semView==='auto' ? '<span ...>(current)</span>' : `<button class="danger-btn" ... onclick="setSemView('auto')">Back to current</button>`}
+  </div>`;
+  
+    
 function fmt(d){
   // Use local calendar date instead of UTC so India time does not roll back to yesterday.
   const y = d.getFullYear();
@@ -444,23 +469,37 @@ function overallPct(stats){
 // Projects how many more lectures (assuming every one of them is attended) it will
 // take to climb back to 75%, and which calendar date that lands on given the weekly
 // timetable. code=null projects across every subject combined (overall).
-function projectRecovery(code){
+function projectRecovery(code, semKey){
+  semKey = semKey || activeSemKey();
+   const sem = state.semesters[semKey];
+  const stats = computeStats(semFilter(semKey));
   let present=0, held=0;
   if(code){
-    const s = computeStats()[code];
+    const s = stats[code];;
     present = s.present; held = s.present + s.absent;
   }else{
-    const stats = computeStats();
+  
     for(const c in stats){ present += stats[c].present; held += stats[c].present + stats[c].absent; }
   }
   if(held===0) return {status:'no-data'};
   if(present/held >= 0.75) return {status:'ok', held, present};
 
-  // (present+x)/(held+x) >= 0.75  =>  x >= 3*held - 4*present  (always a whole number here)
+  // (present+x)/(held+x) >= 0.75  =>  x >= 3*held - 4*present
   const needed = Math.max(0, Math.ceil(3*held - 4*present));
 
-  // If the subject is already at 75%, don't project a future date.
+  
   if(needed === 0) return {status:'ok', held, present};
+  // Walk forward through the timetable, but only inside this semester's window.
+  const tomorrow = addDays(fmt(new Date()), 1);
+  let cursor = tomorrow > sem.start ? tomorrow : sem.start;
+  let count = 0;
+  while(cursor <= sem.end){
+    const periods = TIMETABLE[dayName(cursor)] || [];
+    count += code ? periods.filter(([c])=>c===code).length : periods.length;
+    if(count >= needed) return {status:'projected', needed, date:cursor};
+    cursor = addDays(cursor, 1);
+  }
+   return {status:'beyond-sem', needed, semEnd: sem.end};
 
   const maxDays = 1095; // safety cap: don't scan forward more than ~3 years
   const startDate = fmt(new Date());
@@ -487,23 +526,23 @@ function projectRecovery(code){
 function recoveryLectureCell(r){
   if(r.status==='no-data') return '\u2014';
   if(r.status==='ok') return `<span class="mini-stamp ok">0 \u00b7 already 75%+</span>`;
-  if(r.status==='unreachable') return `<span class="mini-stamp short">${r.needed}</span>`;
+  
   return `<span class="mini-stamp short">${r.needed}</span>`;
 }
 function recoveryDateCell(r){
   if(r.status==='no-data' || r.status==='ok') return '\u2014';
-  if(r.status==='unreachable') return `<span style="color:var(--ink-faint);">beyond lookahead</span>`;
+  if(r.status==='beyond-sem') return `<span style="color:var(--red);">not before semester ends</span>`;
   return prettyDate(r.date);
 }
 function recoveryLabel(r){
   if(r.status==='no-data') return '\u2014';
   if(r.status==='ok') return `<span class="mini-stamp ok">already 75%+</span>`;
-  if(r.status==='unreachable') return `<span class="mini-stamp short">${r.needed} needed \u2014 beyond lookahead</span>`;
+ if(r.status==='beyond-sem') return `...${r.needed} needed — not before semester ends`;
   return `<span class="mini-stamp short">${r.needed} more \u00b7 by ${prettyDate(r.date)}</span>`;
 }
 
 function renderStamp(){
-  const stats = computeStats();
+const stats = activeStats();
   const pct = overallPct(stats);
   const box = document.getElementById('stampBox');
   if(pct===null){
@@ -512,7 +551,7 @@ function renderStamp(){
   }
   const cls = pct>=75 ? '' : 'short';
   const lbl = pct>=75 ? 'in order' : 'short';
-  box.innerHTML = `<div class="stamp ${cls}"><span class="pct">${pct}%</span><span class="lbl">${lbl}</span></div>`;
+  box.innerHTML = `<div class="stamp ${cls}" title="${state.semesters[activeSemKey()].label}"><span class="pct">${pct}%</span><span class="lbl">${lbl}</span></div>`;
 }
 
 function subjName(code){
@@ -557,7 +596,8 @@ function renderToday(){
 }
 
 function renderSubjects(){
-  const stats = computeStats();
+  const semKey = activeSemKey();
+  const stats = computeStats(semFilter(semKey));
   let rows = '';
   for(const code in state.subjects){
     const s = stats[code];
@@ -566,7 +606,7 @@ function renderSubjects(){
     const barColor = pct===null ? 'var(--rule)' : (pct>=75 ? 'var(--sage)' : 'var(--red)');
     const stampCls = pct===null ? 'none' : (pct>=75 ? 'ok' : 'short');
     const stampTxt = pct===null ? 'no data' : (pct>=75 ? 'in order' : 'short');
-    const r = projectRecovery(code);
+     const r = projectRecovery(code, semKey);
     rows += `<tr>
       <td>${subjName(code)}<div style="font-family:'IBM Plex Mono',monospace;font-size:0.65rem;color:var(--ink-faint);">${code}</div></td>
       <td>${s.held}</td>
@@ -583,7 +623,7 @@ function renderSubjects(){
   }
   return `
   <div class="panel">
-    <h2>Subject-wise ledger</h2>
+    <h2><span>Subject-wise ledger &middot; ${state.semesters[semKey].label}</span>${semPicker()}</h2>
     <table class="ledger">
       <thead><tr><th>Subject</th><th>Held</th><th>Present</th><th>Absent</th><th>Cancelled</th><th>Attendance</th><th>Lectures to 75%</th><th>Reaches 75% on</th></tr></thead>
       <tbody>${rows}</tbody>
@@ -593,7 +633,8 @@ function renderSubjects(){
 }
 
 function renderOverall(){
-  const stats = computeStats();
+ const semKey = activeSemKey();
+  const stats = computeStats(semFilter(semKey));
   let held=0, present=0, absent=0, cancelled=0;
   for(const c in stats){ held+=stats[c].held; present+=stats[c].present; absent+=stats[c].absent; cancelled+=stats[c].cancelled; }
   const pct = overallPct(stats);
@@ -609,7 +650,7 @@ function renderOverall(){
   <div class="panel">
     <h2>Overall standing</h2>
     <div class="overall-grid">
-      <div class="metric"><div class="n">${held}</div><div class="l">Lectures held</div></div>
+      <div class="metric"><div class="n">${held}</div><div class="l">Lectures marked</div></div>
       <div class="metric"><div class="n">${present}</div><div class="l">Present</div></div>
       <div class="metric"><div class="n">${absent}</div><div class="l">Absent</div></div>
       <div class="metric"><div class="n">${cancelled}</div><div class="l">Cancelled</div></div>
@@ -624,16 +665,17 @@ function renderOverall(){
 }
 
 function renderRecoveryPanel(){
-  const overallR = projectRecovery(null);
+  const semKey = activeSemKey();
+  const overallR = projectRecovery(null, semKey);
   let overallLine;
   if(overallR.status==='no-data') overallLine = `No lectures marked yet.`;
   else if(overallR.status==='ok') overallLine = `<span class="mini-stamp ok">Already at 75% or above.</span>`;
-  else if(overallR.status==='unreachable') overallLine = `<span class="mini-stamp short">Needs ${overallR.needed} more present lectures in a row \u2014 date falls beyond the lookahead window.</span>`;
+ else if(overallR.status==='beyond-sem') overallLine = `...not reachable before ${state.semesters[semKey].label} ends (${prettyDate(overallR.semEnd)}).`;
   else overallLine = `<span class="mini-stamp short">${overallR.needed} more lecture${overallR.needed===1?'':'s'} in a row, present, no absences \u2014 reaches 75% on ${prettyDate(overallR.date)}.</span>`;
 
   let subjRows = '';
   for(const code in state.subjects){
-    const r = projectRecovery(code);
+    const r = projectRecovery(code, semKey);
     if(r.status==='no-data') continue;
     subjRows += `<tr><td>${subjName(code)}</td><td>${recoveryLectureCell(r)}</td><td>${recoveryDateCell(r)}</td></tr>`;
   }
@@ -772,11 +814,7 @@ document.getElementById('tabs').addEventListener('click', e=>{
   render();
 });
 
-const tabsNav = document.getElementById('tabs');
-const overallBtn = document.createElement('button');
-overallBtn.textContent = 'Overall';
-overallBtn.dataset.tab = 'overall';
-tabsNav.insertBefore(overallBtn, tabsNav.children[3]);
+
 
 loadState();
 
