@@ -315,7 +315,7 @@ const COURSE_KIND = {
 };
 const EC_TARGET_HOURS = 60;
 const EC_CREDITS = 2;
-const MAPS = ['tasks','ec','books','units','pyq','marks','exams','pattern'];
+const MAPS = ['tasks','ec','books','units','pyq','marks','exams','pattern','picks'];
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const YEAR_RE = /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-\d{2}$/;
 const PDF_CHUNK = 500000, PDF_MAX = 20 * 1024 * 1024;
@@ -336,7 +336,7 @@ function attendanceMarks(pct, max){ return pct===null ? null : Math.round(max * 
 const CODE_RE = /^[A-Za-z0-9_]{1,12}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-let state = { subjects:{...DEFAULT_SUBJECTS}, semesters:JSON.parse(JSON.stringify(DEFAULT_SEMS)), records:{}, holidays:[], tasks:{}, ec:{}, books:{}, units:{}, pyq:{}, marks:{}, exams:{}, pattern:{} };
+let state = { subjects:{...DEFAULT_SUBJECTS}, semesters:JSON.parse(JSON.stringify(DEFAULT_SEMS)), records:{}, holidays:[], tasks:{}, ec:{}, books:{}, units:{}, pyq:{}, marks:{}, exams:{}, pattern:{}, picks:{} };
 let activeTab = 'today';
 let semView = 'auto';
 let historyLimit = 60;
@@ -391,7 +391,7 @@ function cmpQ(a, b){
 }
 
 function sanitizeState(raw){
-  const out = { subjects:{...DEFAULT_SUBJECTS}, semesters:clone(DEFAULT_SEMS), records:{}, holidays:[], tasks:{}, ec:{}, books:{}, units:{}, pyq:{}, marks:{}, exams:{}, pattern:{} };
+  const out = { subjects:{...DEFAULT_SUBJECTS}, semesters:clone(DEFAULT_SEMS), records:{}, holidays:[], tasks:{}, ec:{}, books:{}, units:{}, pyq:{}, marks:{}, exams:{}, pattern:{}, picks:{} };
   if(!raw || typeof raw !== 'object') return out;
   if(raw.subjects && typeof raw.subjects === 'object'){
     for(const c in raw.subjects){
@@ -467,6 +467,7 @@ function sanitizeState(raw){
     const n = Number(raw.marks[k]);
     if(KEY_RE.test(k) && isFinite(n) && n >= 0 && n <= 100) out.marks[k] = n;
   }
+  if(raw.picks && typeof raw.picks === 'object') for(const k in raw.picks) if(KEY_RE.test(k) && KEY_RE.test(String(raw.picks[k]))) out.picks[k] = String(raw.picks[k]);
   if(raw.exams && typeof raw.exams === 'object') for(const k in raw.exams) if(KEY_RE.test(k) && DATE_RE.test(raw.exams[k])) out.exams[k] = raw.exams[k];
   if(raw.pattern && typeof raw.pattern === 'object') for(const k in raw.pattern){
     const p = raw.pattern[k], qn = p ? normQ(p.q) : '';
@@ -1280,7 +1281,19 @@ function planFor(sk, code){
   else spread(D.slice(reg.length), (u, ds) => ds.forEach(d => plan[d] = { uids:[u], phase:3, sub:'' }));
   return plan;
 }
-function planLabel(p){ return (p.win ? `Exam window, day ${p.win} of 3` : PHASE[p.phase]) + ': ' + p.uids.map(u => esc(state.units[u].name)).join(', ') + (p.sub ? ' &rsaquo; ' + esc(p.sub) : ''); }
+function planLabel(p){ return (p.win ? `Exam window, day ${p.win} of 3` : PHASE[p.phase]) + ': ' + p.uids.map(u => esc(state.units[u].name)).join(', ') + (p.sub ? ' &rsaquo; ' + esc(p.sub) : '') + (p.mine ? ' (your choice)' : ''); }
+// The first reading of a unit you have not ticked yet (Third if all are done).
+function nextReading(u){ return [1, 2, 3].find(ph => !state.tasks[u + '_' + ph]) || 3; }
+// Today's unit for a subject can be chosen by hand; leaving it on "Planned" goes back to the schedule.
+function pickUnit(code, v){
+  const k = dk(fmt(new Date())) + '_' + code;
+  if(v) putKey('picks', k, v); else if(state.picks[k]) delKey('picks', k);
+  render();
+}
+function unitSelect(sk, code, planned, cur){
+  const opts = unitsFor(sk, code).map(u => `<option value="${u}" ${u === cur ? 'selected' : ''}>${state.units[u].n}. ${esc(state.units[u].name)}</option>`).join('');
+  return `<label class="fine" style="margin:0 0 0.4rem;display:block;">Unit to study <select onchange="pickUnit('${code}', this.value)"><option value="">Planned: ${planned ? planned.uids.map(u => esc(state.units[u].name)).join(', ') : 'none today'}</option>${opts}</select></label>`;
+}
 function addUnit(){
   const sk = activeSemKey(), name = val('unName');
   if(!name){ alert('Enter a unit name.'); return; }
@@ -1367,10 +1380,13 @@ function renderStudy(){
   const today = fmt(new Date()), sk = semKeyForDate(today);
   const codesOn = d => { const k = semKeyForDate(d); return [...new Set([...ROTATION[weekday(d)], ...codesForSem(k).filter(c => kindOf(c) && (examWindow(k, c) || []).includes(d))])]; };
   const cards = codesOn(today).map(code => {
-    const p = planFor(sk, code)[today], none = !unitsFor(sk, code).length;
-    if(!p && !none) return '';
+    const planned = planFor(sk, code)[today], none = !unitsFor(sk, code).length;
+    if(!planned && !none) return '';
+    const ou = state.picks[dk(today) + '_' + code], chosen = !!(ou && state.units[ou] && state.units[ou].sem === sk && state.units[ou].code === code);
+    const p = chosen ? { uids:[ou], phase:nextReading(ou), sub:'', mine:true } : planned;
     const pq = p ? pyqPick(sk, code, p.uids, today) : { picks:[], pool:0 };
     return `<div class="hist-day"><div class="d-head">${esc(subjName(code))} &middot; ${BLOCK_HRS[kindOf(code)]} hr</div>` +
+      (none ? '' : unitSelect(sk, code, planned, chosen ? ou : '')) +
       (p ? ck('s' + dk(today) + code, planLabel(p)) : '<div class="empty-note">Add units for this subject in the Syllabus tab.</div>') +
       pq.picks.map(q => ckq(q, 'PYQ: ' + pyqLabel(state.pyq[q]))).join('') + (pq.pool > 1 ? `<div class="fine" style="margin:0 0 0.3rem;">${pq.pool} questions available for this subject. Shuffle steps to the next one.</div>` : '') + '</div>';
   }).join('');
